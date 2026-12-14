@@ -1,5 +1,10 @@
 # MemViva
 
+[![npm version](https://img.shields.io/npm/v/memviva.svg)](https://www.npmjs.com/package/memviva)
+[![npm downloads](https://img.shields.io/npm/dm/memviva.svg)](https://www.npmjs.com/package/memviva)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-memviva.vercel.app-00c2ff.svg)](https://memviva.vercel.app)
+
 **Modelos são intercambiáveis. Memória é identidade.**
 
 O MemViva é uma camada de memória pequena, aberta, portátil e local-first
@@ -8,7 +13,7 @@ para agentes de IA. Ele guarda a memória como afirmações explícitas
 substituição — num arquivo JSONL simples, que você pode ler, comparar
 (diff), copiar e levar com você.
 
-> **Status: v0.1.0 — começo.** É uma base funcional, não uma plataforma
+> **Status: v0.1.1 — começo.** É uma base funcional, não uma plataforma
 > pronta. Leia as [limitações honestas](#limitações-honestas) antes de
 > construir em cima dele.
 
