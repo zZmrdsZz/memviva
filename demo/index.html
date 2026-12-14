@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="MemViva — playground de memória aberta e portátil para agentes de IA.">
+<title>MemViva · Demo</title>
+<style>
+  :root{
+    --bg:#040b14; --bg2:#071527; --panel:rgba(10,30,52,.82); --panel2:rgba(8,22,40,.92);
+    --line:rgba(45,212,255,.28); --line-soft:rgba(45,212,255,.14);
+    --cyan:#2dd4ff; --cyan2:#67e8f9; --teal:#2dd4bf; --text:#e6f6ff; --muted:#9fc3d9;
+    --warn:#fbbf24; --danger:#fb7185; --ok:#34d399; --radius:16px;
+    --shadow:0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(45,212,255,.05), 0 0 42px rgba(45,212,255,.07);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--text); min-height:100vh;
+    font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(45,212,255,.20), transparent 60%),
+      radial-gradient(700px 450px at -10% 20%, rgba(45,212,191,.12), transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 55%);
+    background-attachment:fixed;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background:
+      linear-gradient(rgba(45,212,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,212,255,.05) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 100%);
+  }
+  .wrap{position:relative; max-width:1240px; margin:0 auto; padding:28px 20px 64px}
+  a{color:var(--cyan2)}
+  :focus-visible{outline:2px solid var(--cyan); outline-offset:2px; border-radius:6px}
+
+  header.top{display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; justify-content:space-between}
+  .brand{display:flex; gap:14px; align-items:center}
+  .logo{
+    width:52px;height:52px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;
+    background:linear-gradient(145deg,rgba(45,212,255,.25),rgba(45,212,191,.10));
+    border:1px solid var(--line); box-shadow:0 0 24px rgba(45,212,255,.35), inset 0 0 18px rgba(45,212,255,.18);
+    font-size:26px; color:var(--cyan2);
+  }
+  h1{margin:0; font-size:clamp(28px,4vw,40px); letter-spacing:.02em; line-height:1.05}
+  h1 .viva{background:linear-gradient(90deg,var(--cyan),var(--teal)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .tagline{margin:6px 0 0; color:var(--muted); max-width:640px; line-height:1.5}
+  .top-actions{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+
+  .btn{
+    appearance:none; cursor:pointer; border:1px solid var(--line); color:var(--text);
+    background:rgba(45,212,255,.08); padding:10px 16px; border-radius:999px;
+    font:inherit; font-size:14px; font-weight:600; transition:background .15s, box-shadow .15s, transform .1s;
+  }
+  .btn:hover{background:rgba(45,212,255,.18); box-shadow:0 0 16px rgba(45,212,255,.25)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(90deg,#0891b2,#0d9488); border-color:rgba(103,232,249,.6); color:#f0fdff}
+  .btn.primary:hover{box-shadow:0 0 22px rgba(45,212,255,.45)}
+  .btn.danger{border-color:rgba(251,113,133,.5); background:rgba(251,113,133,.08)}
+  .btn.danger:hover{background:rgba(251,113,133,.18); box-shadow:0 0 16px rgba(251,113,133,.25)}
+  .btn.small{padding:6px 12px; font-size:13px}
+  .btn[aria-pressed="true"]{background:rgba(45,212,255,.28); box-shadow:inset 0 0 0 1px var(--cyan)}
+  .lang-toggle{display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden}
+  .lang-toggle button{appearance:none;border:0;cursor:pointer;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:13px;padding:10px 14px}
+  .lang-toggle button[aria-pressed="true"]{background:rgba(45,212,255,.25); color:var(--text)}
+
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:26px 0 18px}
+  .stat{background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow)}
+  .stat b{display:block; font-size:26px; color:var(--cyan2); line-height:1.1}
+  .stat span{color:var(--muted); font-size:13px}
+
+  .grid{display:grid; grid-template-columns:minmax(340px,5fr) minmax(0,7fr); gap:18px; align-items:start}
+  .col{display:grid; gap:18px; min-width:0}
+  section.card{
+    background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius);
+    padding:20px; box-shadow:var(--shadow); backdrop-filter:blur(6px);
+  }
+  section.card h2{margin:0 0 4px; font-size:19px; display:flex; align-items:center; gap:9px}
+  section.card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);flex:0 0 auto}
+  .hint{margin:0 0 16px; color:var(--muted); font-size:13.5px; line-height:1.55}
+  .hint code, code.inline{color:var(--cyan2); background:rgba(45,212,255,.10); padding:1px 6px; border-radius:6px; font-size:.92em}
+
+  form .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .field{margin-bottom:12px; min-width:0}
+  label{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px}
+  input[type="text"],input[type="search"],input[type="number"],input[type="datetime-local"],textarea,select{
+    width:100%; color:var(--text); background:rgba(3,12,24,.75); border:1px solid var(--line-soft);
+    border-radius:10px; padding:10px 12px; font:inherit; font-size:14.5px;
+  }
+  input::placeholder,textarea::placeholder{color:#5f87a0}
+  input:focus,textarea:focus,select:focus{border-color:var(--cyan); outline:none; box-shadow:0 0 0 3px rgba(45,212,255,.18)}
+  textarea{resize:vertical; min-height:84px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.55}
+  input[type="range"]{width:100%; accent-color:var(--cyan)}
+  .conf-line{display:flex; justify-content:space-between; align-items:baseline}
+  .conf-val{color:var(--cyan2); font-weight:700; font-variant-numeric:tabular-nums}
+  .form-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:4px}
+
+  .filters{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px}
+  .claim{
+    border:1px solid var(--line-soft); border-radius:12px; padding:14px 16px; margin-bottom:10px;
+    background:var(--panel2); position:relative;
+  }
+  .claim.active{border-left:3px solid var(--teal)}
+  .claim.superseded{border-left:3px solid var(--warn); opacity:.78}
+  .claim.forgotten{border-left:3px solid var(--danger); opacity:.78}
+  .claim .triple{font-size:15.5px; line-height:1.5; overflow-wrap:anywhere}
+  .claim .triple .subj{color:var(--cyan2); font-weight:700}
+  .claim .triple .pred{color:var(--muted); font-style:italic}
+  .claim .triple .val{font-weight:600}
+  .claim.superseded .val,.claim.forgotten .val{text-decoration:line-through; text-decoration-thickness:1px}
+  .meta{display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; color:var(--muted); font-size:12.5px}
+  .badge{display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; letter-spacing:.03em; text-transform:uppercase}
+  .badge.active{background:rgba(52,211,153,.16); color:var(--ok); border:1px solid rgba(52,211,153,.45)}
+  .badge.superseded{background:rgba(251,191,36,.14); color:var(--warn); border:1px solid rgba(251,191,36,.45)}
+  .badge.forgotten{background:rgba(251,113,133,.14); color:var(--danger); border:1px solid rgba(251,113,133,.45)}
+  .badge.expired{background:rgba(159,195,217,.12); color:var(--muted); border:1px solid rgba(159,195,217,.4)}
+  .tag{display:inline-block; padding:1px 8px; border-radius:999px; background:rgba(45,212,255,.10); border:1px solid var(--line-soft); color:var(--cyan2); font-size:11.5px}
+  .claim-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px}
+  .chain-note{margin-top:9px; font-size:12.5px; color:var(--warn)}
+  .tomb-note{margin-top:9px; font-size:12.5px; color:var(--danger)}
+  .empty{color:var(--muted); text-align:center; padding:26px 12px; border:1px dashed var(--line-soft); border-radius:12px; line-height:1.6}
+
+  .scorebar{height:6px; border-radius:99px; background:rgba(45,212,255,.12); margin-top:10px; overflow:hidden}
+  .scorebar i{display:block; height:100%; background:linear-gradient(90deg,var(--cyan),var(--teal)); border-radius:99px}
+  .score-num{color:var(--cyan2); font-weight:700; font-variant-numeric:tabular-nums}
+
+  .kv{display:grid; grid-template-columns:150px 1fr; gap:7px 14px; font-size:13.5px; margin:12px 0}
+  .kv dt{color:var(--muted); font-weight:600}
+  .kv dd{margin:0; overflow-wrap:anywhere}
+  .chain{display:grid; gap:0; margin-top:8px}
+  .chain-step{display:flex; gap:12px; padding:10px 0; border-top:1px solid var(--line-soft)}
+  .chain-step .marker{flex:0 0 auto; width:12px; height:12px; margin-top:4px; border-radius:50%; border:2px solid var(--cyan); background:transparent}
+  .chain-step.current .marker{background:var(--teal); border-color:var(--teal); box-shadow:0 0 10px var(--teal)}
+  .chain-step.old .marker{border-color:var(--warn)}
+  .chain-step .body{min-width:0; overflow-wrap:anywhere; font-size:14px; line-height:1.5}
+  .chain-step .body small{color:var(--muted); display:block; margin-top:2px}
+
+  pre.context{
+    white-space:pre-wrap; overflow-wrap:anywhere; background:rgba(3,12,24,.8);
+    border:1px solid var(--line-soft); border-radius:12px; padding:14px 16px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; line-height:1.65;
+    margin:12px 0 0; max-height:340px; overflow:auto;
+  }
+  .budget-line{display:grid; grid-template-columns:1fr 130px; gap:12px; align-items:end}
+  .token-meter{margin-top:12px; font-size:13px; color:var(--muted)}
+  .token-meter b{color:var(--cyan2)}
+
+  .io-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:18px}
+  .notice{
+    margin:18px 0 0; padding:12px 16px; border-radius:12px; font-size:14px; line-height:1.55;
+    border:1px solid rgba(45,212,191,.45); background:rgba(45,212,191,.10); display:none;
+  }
+  .notice.show{display:block}
+  .notice.error{border-color:rgba(251,113,133,.55); background:rgba(251,113,133,.10)}
+  footer{margin-top:34px; color:var(--muted); font-size:13px; line-height:1.6; text-align:center}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+  dialog{
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); color:var(--text);
+    padding:22px; max-width:min(440px,92vw); box-shadow:var(--shadow);
+  }
+  dialog::backdrop{background:rgba(2,6,14,.72); backdrop-filter:blur(3px)}
+  dialog h2{margin:0 0 8px; font-size:18px}
+  dialog p{color:var(--muted); line-height:1.55; font-size:14px}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:1fr}
+    .io-grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:560px){
+    .wrap{padding:20px 14px 48px}
+    form .row{grid-template-columns:1fr}
+    .budget-line{grid-template-columns:1fr}
+    .kv{grid-template-columns:1fr; gap:2px 0}
+    .kv dd{margin-bottom:8px}
+    section.card{padding:16px}
+  }
+  @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} *{transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">◉</div>
+      <div>
+        <h1>Mem<span class="viva">Viva</span></h1>
+        <p class="tagline" data-i18n="tagline"></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="lang-toggle" role="group" aria-label="Language / Idioma">
+        <button type="button" id="lang-pt" aria-pressed="true">PT</button>
+        <button type="button" id="lang-en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="btn" id="btn-seed" data-i18n="seed"></button>
+      <button type="button" class="btn danger" id="btn-clear" data-i18n="clear"></button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
+
+  <div class="stats" aria-label="Stats">
+    <div class="stat"><b id="stat-total">0</b><span data-i18n="statTotal"></span></div>
+    <div class="stat"><b id="stat-active">0</b><span data-i18n="statActive"></span></div>
+    <div class="stat"><b id="stat-superseded">0</b><span data-i18n="statSuperseded"></span></div>
+    <div class="stat"><b id="stat-forgotten">0</b><span data-i18n="statForgotten"></span></div>
+  </div>
+
+  <main class="grid">
+    <div class="col">
+
+      <section class="card" aria-labelledby="h-remember">
+        <h2 id="h-remember"><span class="dot" aria-hidden="true"></span><span data-i18n="rememberTitle"></span></h2>
+        <p class="hint" data-i18n="rememberHint"></p>
+        <form id="form-remember" autocomplete="off">
+          <div class="row">
+            <div class="field">
+              <label for="f-subject" data-i18n="subject"></label>
+              <input type="text" id="f-subject" required maxlength="120" data-i18n-ph="subjectPh">
+            </div>
+            <div class="field">
+              <label for="f-predicate" data-i18n="predicate"></label>
+              <input type="text" id="f-predicate" required maxlength="120" data-i18n-ph="predicatePh">
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-value" data-i18n="value"></label>
+            <input type="text" id="f-value" required maxlength="500" data-i18n-ph="valuePh">
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="f-source" data-i18n="source"></label>
+              <input type="text" id="f-source" maxlength="160" data-i18n-ph="sourcePh">
+            </div>
+            <div class="field">
+              <label for="f-tags" data-i18n="tags"></label>
+              <input type="text" id="f-tags" maxlength="200" data-i18n-ph="tagsPh">
+            </div>
+          </div>
+          <div class="field">
+            <div class="conf-line">
+              <label for="f-confidence" data-i18n="confidence"></label>
+              <span class="conf-val" id="conf-val">0.90</span>
+            </div>
+            <input type="range" id="f-confidence" min="0" max="1" step="0.05" value="0.9">
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="f-valid-from" data-i18n="validFrom"></label>
+              <input type="datetime-local" id="f-valid-from">
+            </div>
+            <div class="field">
+              <label for="f-valid-until" data-i18n="validUntil"></label>
+              <input type="datetime-local" id="f-valid-until">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" data-i18n="rememberBtn"></button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="h-recall">
+        <h2 id="h-recall"><span class="dot" aria-hidden="true"></span><span data-i18n="recallTitle"></span></h2>
+        <p class="hint" data-i18n="recallHint"></p>
+        <div class="field">
+          <label for="recall-q" data-i18n="recallLabel"></label>
+          <input type="search" id="recall-q" data-i18n-ph="recallPh">
+        </div>
+        <div id="recall-results" aria-live="polite"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-context">
+        <h2 id="h-context"><span class="dot" aria-hidden="true"></span><span data-i18n="contextTitle"></span></h2>
+        <p class="hint" data-i18n="contextHint"></p>
+        <div class="budget-line">
+          <div class="field" style="margin:0">
+            <label for="ctx-query" data-i18n="contextQuery"></label>
+            <input type="text" id="ctx-query" data-i18n-ph="contextQueryPh">
+          </div>
+          <div class="field" style="margin:0">
+            <label for="ctx-budget" data-i18n="contextBudget"></label>
+            <input type="number" id="ctx-budget" min="20" max="100000" step="10" value="300">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:14px">
+          <button type="button" class="btn primary" id="btn-context" data-i18n="contextBtn"></button>
+          <button type="button" class="btn" id="btn-context-copy" data-i18n="copy"></button>
+        </div>
+        <p class="token-meter" id="token-meter"></p>
+        <pre class="context" id="context-out" tabindex="0"></pre>
+      </section>
+
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="h-claims">
+        <h2 id="h-claims"><span class="dot" aria-hidden="true"></span><span data-i18n="claimsTitle"></span></h2>
+        <p class="hint" data-i18n="claimsHint"></p>
+        <div class="filters" role="group" id="filters">
+          <button type="button" class="btn small" data-filter="active" aria-pressed="true" data-i18n="filterActive"></button>
+          <button type="button" class="btn small" data-filter="all" aria-pressed="false" data-i18n="filterAll"></button>
+          <button type="button" class="btn small" data-filter="superseded" aria-pressed="false" data-i18n="filterSuperseded"></button>
+          <button type="button" class="btn small" data-filter="forgotten" aria-pressed="false" data-i18n="filterForgotten"></button>
+        </div>
+        <div id="claims-list"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-explain" id="explain-card">
+        <h2 id="h-explain"><span class="dot" aria-hidden="true"></span><span data-i18n="explainTitle"></span></h2>
+        <p class="hint" data-i18n="explainHint"></p>
+        <div id="explain-body"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="io-grid">
+    <section class="card" aria-labelledby="h-export">
+      <h2 id="h-export"><span class="dot" aria-hidden="true"></span><span data-i18n="exportTitle"></span></h2>
+      <p class="hint" data-i18n="exportHint"></p>
+      <div class="field">
+        <label for="export-out" class="sr-only">JSONL</label>
+        <textarea id="export-out" readonly rows="8" spellcheck="false"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn primary" id="btn-download" data-i18n="download"></button>
+        <button type="button" class="btn" id="btn-copy-export" data-i18n="copy"></button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-import">
+      <h2 id="h-import"><span class="dot" aria-hidden="true"></span><span data-i18n="importTitle"></span></h2>
+      <p class="hint" data-i18n="importHint"></p>
+      <div class="field">
+        <label for="import-in" class="sr-only">JSONL</label>
+        <textarea id="import-in" rows="8" spellcheck="false" data-i18n-ph="importPh"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn primary" id="btn-import" data-i18n="importBtn"></button>
+      </div>
+    </section>
+  </div>
+
+  <footer data-i18n="footer"></footer>
+</div>
+
+<dialog id="forget-dialog" aria-labelledby="forget-title">
+  <h2 id="forget-title" data-i18n="forgetTitle"></h2>
+  <p data-i18n="forgetHint"></p>
+  <p id="forget-target" style="color:var(--text)"></p>
+  <form method="dialog" id="forget-form">
+    <div class="field">
+      <label for="forget-reason" data-i18n="forgetReason"></label>
+      <input type="text" id="forget-reason" maxlength="240" data-i18n-ph="forgetReasonPh">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn danger" id="forget-confirm" data-i18n="forgetBtn"></button>
+      <button type="button" class="btn" id="forget-cancel" data-i18n="cancel"></button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+/* MemViva demo — static playground mirroring the core model.
+   All user input is rendered via textContent/createElement (no innerHTML),
+   so stored claims can never inject markup. */
+
+var STORAGE_KEY = "memviva-demo-v1";
+
+var I18N = {
+  pt: {
+    tagline: "Camada de memória aberta e portátil para agentes de IA. Cada fato é uma claim com proveniência: nada é apagado, contradições viram cadeia, esquecer deixa uma lápide auditável.",
+    seed: "✦ Carregar demo", clear: "Limpar tudo",
+    statTotal: "claims no total", statActive: "ativas", statSuperseded: "substituídas", statForgotten: "esquecidas (lápides)",
+    rememberTitle: "Remember — guardar um fato",
+    rememberHint: "Se já existir uma claim ativa com o mesmo subject + predicate e valor diferente, a nova substitui (supersede) a antiga — a antiga continua visível na cadeia, nunca é apagada.",
+    subject: "Subject (quem/o quê)", subjectPh: "ex.: Ana",
+    predicate: "Predicate (relação)", predicatePh: "ex.: prefere",
+    value: "Value (valor)", valuePh: "ex.: respostas curtas e diretas",
+    source: "Source (proveniência)", sourcePh: "ex.: conversa, documento, sensor…",
+    tags: "Tags (separadas por vírgula)", tagsPh: "ex.: preferência, comunicação",
+    confidence: "Confidence (0–1)",
+    validFrom: "Válida a partir de (opcional)", validUntil: "Válida até (opcional)",
+    rememberBtn: "Guardar claim",
+    recallTitle: "Recall — buscar na memória",
+    recallHint: "Busca lexical simples sobre subject, predicate, value e tags das claims ativas, com score de relevância.",
+    recallLabel: "Consulta", recallPh: "ex.: Ana preferência editor projeto…",
+    recallEmpty: "Digite algo para buscar entre as claims ativas.",
+    recallNone: "Nenhuma claim ativa bateu com a consulta.",
+    score: "score",
+    contextTitle: "buildContext — bloco para o prompt",
+    contextHint: "Monta um bloco de contexto com as claims mais relevantes dentro de um orçamento aproximado de tokens (≈ 4 caracteres por token). Sem consulta, prioriza confiança e recência.",
+    contextQuery: "Consulta (opcional)", contextQueryPh: "ex.: projeto Aurora",
+    contextBudget: "Orçamento (tokens)",
+    contextBtn: "Gerar contexto", copy: "Copiar",
+    contextEmpty: "(nenhuma claim ativa cabe no orçamento — guarde fatos ou aumente o orçamento)",
+    tokensUsed: function(u,b,n){ return "≈ " + u + " / " + b + " tokens · " + n + " claim(s) incluída(s)"; },
+    claimsTitle: "Claims",
+    claimsHint: "Ativas valem agora. Substituídas e esquecidas ficam para auditoria — o histórico nunca some.",
+    filterActive: "Ativas", filterAll: "Todas", filterSuperseded: "Substituídas", filterForgotten: "Esquecidas",
+    claimsEmpty: "Nada por aqui ainda. Guarde um fato ou carregue a demo ✦.",
+    explainTitle: "Explain — proveniência e cadeia",
+    explainHint: "Clique em “Explain” numa claim para ver de onde ela veio e toda a cadeia de substituições.",
+    explainEmpty: "Nenhuma claim selecionada.",
+    exportTitle: "Export JSONL",
+    exportHint: "Uma claim por linha, incluindo substituídas e lápides. É o formato portátil: leve sua memória para qualquer agente.",
+    download: "Baixar .jsonl",
+    importTitle: "Import JSONL",
+    importHint: "Cole linhas JSONL exportadas de outra memória. IDs já existentes são ignorados; contradições entre ativas são reconciliadas por data.",
+    importPh: "Cole aqui as linhas JSONL…",
+    importBtn: "Importar",
+    footer: "MemViva v0.1 · demo estática, zero dependências · tudo fica no seu navegador (localStorage) · exemplos fictícios: Ana e o projeto Aurora não existem.",
+    statusActive: "ativa", statusSuperseded: "substituída", statusForgotten: "esquecida", expired: "fora da validade",
+    confidenceShort: "confiança", sourceShort: "fonte", createdShort: "criada em",
+    explainBtn: "Explain", forgetBtn: "Forget",
+    supersedesNote: function(v){ return "↳ substitui a claim anterior: “" + v + "”"; },
+    supersededByNote: function(v){ return "↳ substituída por: “" + v + "”"; },
+    tombNote: function(r,d){ return "🪦 lápide — esquecida em " + d + (r ? " · motivo: " + r : ""); },
+    kvId: "ID", kvStatus: "Status", kvSubject: "Subject", kvPredicate: "Predicate", kvValue: "Value",
+    kvSource: "Source", kvConfidence: "Confidence", kvTags: "Tags", kvCreated: "Criada em",
+    kvValidFrom: "Válida a partir de", kvValidUntil: "Válida até", kvSupersedes: "Substitui (id)",
+    kvForgottenAt: "Esquecida em", kvForgetReason: "Motivo do forget", none: "—",
+    chainTitle: "Cadeia de substituições (mais antiga → atual)",
+    chainCurrent: "atual", chainOld: "versão anterior",
+    forgetTitle: "Esquecer esta claim?",
+    forgetHint: "Forget não apaga: a claim vira uma lápide (tombstone) visível e auditável, sai do recall e do contexto, e o motivo fica registrado.",
+    forgetReason: "Motivo (opcional)", forgetReasonPh: "ex.: pedido da usuária, dado errado…",
+    cancel: "Cancelar",
+    msgSaved: "Claim guardada.",
+    msgSuperseded: function(oldV){ return "Contradição detectada: a nova claim substituiu “" + oldV + "”. A antiga segue na cadeia, marcada como substituída."; },
+    msgDuplicate: "Já existe uma claim ativa idêntica — confiança reforçada, nada duplicado.",
+    msgForgotten: "Claim esquecida. A lápide ficou registrada para auditoria.",
+    msgSeedConfirm: "Carregar a demo substitui as claims atuais. Continuar? (Exporte antes se quiser guardá-las.)",
+    msgSeeded: "Demo carregada: Ana, o projeto Aurora, uma contradição resolvida e uma lápide.",
+    msgCleared: "Memória limpa. Todas as claims foram removidas deste navegador.",
+    msgClearConfirm: "Apagar TODAS as claims desta demo? (Isto limpa o localStorage; exporte antes se quiser guardar.)",
+    msgCopied: "Copiado para a área de transferência.",
+    msgCopyFail: "Não consegui copiar automaticamente — selecione o texto e copie manualmente.",
+    msgImported: function(ok,skip,bad){ return "Importação: " + ok + " claim(s) adicionada(s), " + skip + " duplicada(s) ignorada(s), " + bad + " linha(s) inválida(s)."; },
+    msgImportEmpty: "Cole algum JSONL primeiro.",
+    msgRequired: "Preencha subject, predicate e value."
+  },
+  en: {
+    tagline: "An open, portable memory layer for AI agents. Every fact is a claim with provenance: nothing is deleted, contradictions become a chain, forgetting leaves an auditable tombstone.",
+    seed: "✦ Load demo", clear: "Clear all",
+    statTotal: "total claims", statActive: "active", statSuperseded: "superseded", statForgotten: "forgotten (tombstones)",
+    rememberTitle: "Remember — store a fact",
+    rememberHint: "If an active claim already exists with the same subject + predicate and a different value, the new one supersedes the old — the old one stays visible in the chain, never deleted.",
+    subject: "Subject (who/what)", subjectPh: "e.g. Ana",
+    predicate: "Predicate (relation)", predicatePh: "e.g. prefers",
+    value: "Value", valuePh: "e.g. short, direct answers",
+    source: "Source (provenance)", sourcePh: "e.g. conversation, document, sensor…",
+    tags: "Tags (comma-separated)", tagsPh: "e.g. preference, communication",
+    confidence: "Confidence (0–1)",
+    validFrom: "Valid from (optional)", validUntil: "Valid until (optional)",
+    rememberBtn: "Store claim",
+    recallTitle: "Recall — search memory",
+    recallHint: "Simple lexical search over subject, predicate, value and tags of active claims, with a relevance score.",
+    recallLabel: "Query", recallPh: "e.g. Ana preference editor project…",
+    recallEmpty: "Type something to search across active claims.",
+    recallNone: "No active claim matched the query.",
+    score: "score",
+    contextTitle: "buildContext — prompt block",
+    contextHint: "Builds a context block with the most relevant claims within an approximate token budget (≈ 4 characters per token). With no query, it favors confidence and recency.",
+    contextQuery: "Query (optional)", contextQueryPh: "e.g. Aurora project",
+    contextBudget: "Budget (tokens)",
+    contextBtn: "Build context", copy: "Copy",
+    contextEmpty: "(no active claim fits the budget — store some facts or raise the budget)",
+    tokensUsed: function(u,b,n){ return "≈ " + u + " / " + b + " tokens · " + n + " claim(s) included"; },
+    claimsTitle: "Claims",
+    claimsHint: "Active ones hold now. Superseded and forgotten ones remain for audit — history never disappears.",
+    filterActive: "Active", filterAll: "All", filterSuperseded: "Superseded", filterForgotten: "Forgotten",
+    claimsEmpty: "Nothing here yet. Store a fact or load the demo ✦.",
+    explainTitle: "Explain — provenance and chain",
+    explainHint: "Click “Explain” on a claim to see where it came from and its full supersession chain.",
+    explainEmpty: "No claim selected.",
+    exportTitle: "Export JSONL",
+    exportHint: "One claim per line, including superseded ones and tombstones. This is the portable format: take your memory to any agent.",
+    download: "Download .jsonl",
+    importTitle: "Import JSONL",
+    importHint: "Paste JSONL lines exported from another memory. Existing IDs are skipped; contradictions among active claims are reconciled by date.",
+    importPh: "Paste JSONL lines here…",
+    importBtn: "Import",
+    footer: "MemViva v0.1 · static demo, zero dependencies · everything stays in your browser (localStorage) · fictional examples: Ana and the Aurora project do not exist.",
+    statusActive: "active", statusSuperseded: "superseded", statusForgotten: "forgotten", expired: "outside validity",
+    confidenceShort: "confidence", sourceShort: "source", createdShort: "created",
+    explainBtn: "Explain", forgetBtn: "Forget",
+    supersedesNote: function(v){ return "↳ supersedes the previous claim: “" + v + "”"; },
+    supersededByNote: function(v){ return "↳ superseded by: “" + v + "”"; },
+    tombNote: function(r,d){ return "🪦 tombstone — forgotten on " + d + (r ? " · reason: " + r : ""); },
+    kvId: "ID", kvStatus: "Status", kvSubject: "Subject", kvPredicate: "Predicate", kvValue: "Value",
+    kvSource: "Source", kvConfidence: "Confidence", kvTags: "Tags", kvCreated: "Created at",
+    kvValidFrom: "Valid from", kvValidUntil: "Valid until", kvSupersedes: "Supersedes (id)",
+    kvForgottenAt: "Forgotten at", kvForgetReason: "Forget reason", none: "—",
+    chainTitle: "Supersession chain (oldest → current)",
+    chainCurrent: "current", chainOld: "previous version",
+    forgetTitle: "Forget this claim?",
+    forgetHint: "Forget does not delete: the claim becomes a visible, auditable tombstone, leaves recall and context, and the reason is recorded.",
+    forgetReason: "Reason (optional)", forgetReasonPh: "e.g. user request, wrong data…",
+    cancel: "Cancel",
+    msgSaved: "Claim stored.",
+    msgSuperseded: function(oldV){ return "Contradiction detected: the new claim superseded “" + oldV + "”. The old one remains in the chain, marked superseded."; },
+    msgDuplicate: "An identical active claim already exists — confidence reinforced, nothing duplicated.",
+    msgForgotten: "Claim forgotten. The tombstone is on record for audit.",
+    msgSeedConfirm: "Loading the demo replaces the current claims. Continue? (Export first if you want to keep them.)",
+    msgSeeded: "Demo loaded: Ana, the Aurora project, one resolved contradiction and one tombstone.",
+    msgCleared: "Memory cleared. All claims were removed from this browser.",
+    msgClearConfirm: "Delete ALL claims in this demo? (This clears localStorage; export first if you want to keep them.)",
+    msgCopied: "Copied to clipboard.",
+    msgCopyFail: "Could not copy automatically — select the text and copy manually.",
+    msgImported: function(ok,skip,bad){ return "Import: " + ok + " claim(s) added, " + skip + " duplicate(s) skipped, " + bad + " invalid line(s)."; },
+    msgImportEmpty: "Paste some JSONL first.",
+    msgRequired: "Fill in subject, predicate and value."
+  }
+};
+
+/* ---------- state ---------- */
+var state = { lang: "pt", claims: [] };
+var ui = { filter: "active", explainId: null, forgetId: null };
+
+function load() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    var parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.claims)) {
+      state.claims = parsed.claims.filter(isValidClaim).map(normalizeClaim);
+      if (parsed.lang === "en" || parsed.lang === "pt") state.lang = parsed.lang;
+    }
+  } catch (e) { /* corrupted storage: start fresh */ }
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, lang: state.lang, claims: state.claims })); }
+  catch (e) { /* storage full/blocked: demo keeps working in memory */ }
+}
+function t(key) { return I18N[state.lang][key]; }
+
+/* ---------- claim model ---------- */
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "c-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+function norm(s) { return String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " "); }
+function isValidClaim(c) {
+  return c && typeof c === "object" &&
+    typeof c.subject === "string" && c.subject.trim() !== "" &&
+    typeof c.predicate === "string" && c.predicate.trim() !== "" &&
+    typeof c.value === "string" && c.value.trim() !== "";
+}
+function normalizeClaim(c) {
+  var status = (c.status === "superseded" || c.status === "forgotten") ? c.status : "active";
+  var conf = Number(c.confidence);
+  if (!isFinite(conf)) conf = 0.9;
+  conf = Math.min(1, Math.max(0, conf));
+  return {
+    id: (typeof c.id === "string" && c.id) ? c.id : uid(),
+    subject: String(c.subject).trim(),
+    predicate: String(c.predicate).trim(),
+    value: String(c.value).trim(),
+    source: typeof c.source === "string" ? c.source : "",
+    confidence: conf,
+    createdAt: (typeof c.createdAt === "string" && c.createdAt) ? c.createdAt : new Date().toISOString(),
+    validFrom: (typeof c.validFrom === "string" && c.validFrom) ? c.validFrom : null,
+    validUntil: (typeof c.validUntil === "string" && c.validUntil) ? c.validUntil : null,
+    supersedes: (typeof c.supersedes === "string" && c.supersedes) ? c.supersedes : null,
+    tags: Array.isArray(c.tags) ? c.tags.filter(function(x){ return typeof x === "string"; }).map(function(x){ return x.trim(); }).filter(Boolean) : [],
+    status: status,
+    forgottenAt: (typeof c.forgottenAt === "string" && c.forgottenAt) ? c.forgottenAt : null,
+    forgetReason: typeof c.forgetReason === "string" ? c.forgetReason : ""
+  };
+}
+function byId(id) {
+  for (var i = 0; i < state.claims.length; i++) if (state.claims[i].id === id) return state.claims[i];
+  return null;
+}
+function supersededBy(claim) {
+  for (var i = 0; i < state.claims.length; i++) if (state.claims[i].supersedes === claim.id) return state.claims[i];
+  return null;
+}
+function isCurrentlyValid(c, now) {
+  now = now || Date.now();
+  if (c.validFrom && Date.parse(c.validFrom) > now) return false;
+  if (c.validUntil && Date.parse(c.validUntil) < now) return false;
+  return true;
+}
+function effectiveActive() {
+  return state.claims.filter(function(c){ return c.status === "active" && isCurrentlyValid(c); });
+}
+
+/* remember: contradiction (same subject+predicate, different value) supersedes.
+   Exact duplicate reinforces confidence instead of duplicating. Never deletes. */
+function remember(input) {
+  var claim = normalizeClaim(input);
+  var clash = null, duplicate = null;
+  state.claims.forEach(function(c) {
+    if (c.status !== "active") return;
+    if (norm(c.subject) === norm(claim.subject) && norm(c.predicate) === norm(claim.predicate)) {
+      if (norm(c.value) === norm(claim.value)) duplicate = c; else clash = c;
+    }
+  });
+  if (duplicate) {
+    duplicate.confidence = Math.max(duplicate.confidence, claim.confidence);
+    save(); return { kind: "duplicate", claim: duplicate };
+  }
+  if (clash) {
+    clash.status = "superseded";
+    claim.supersedes = clash.id;
+    state.claims.push(claim);
+    save(); return { kind: "superseded", claim: claim, old: clash };
+  }
+  state.claims.push(claim);
+  save(); return { kind: "saved", claim: claim };
+}
+
+function forget(id, reason) {
+  var c = byId(id);
+  if (!c || c.status === "forgotten") return false;
+  c.status = "forgotten";
+  c.forgottenAt = new Date().toISOString();
+  c.forgetReason = reason || "";
+  save(); return true;
+}
+
+/* chain: oldest ancestor -> ... -> this claim -> ... -> newest successor */
+function chainOf(claim) {
+  var seen = {}, back = [], cur = claim;
+  while (cur && cur.supersedes && !seen[cur.supersedes]) {
+    seen[cur.supersedes] = true;
+    cur = byId(cur.supersedes);
+    if (cur) back.unshift(cur);
+  }
+  var fwd = [], seenF = {};
+  cur = claim;
+  while (cur) {
+    var nxt = supersededBy(cur);
+    if (!nxt || seenF[nxt.id]) break;
+    seenF[nxt.id] = true;
+    fwd.push(nxt); cur = nxt;
+  }
+  return back.concat([claim], fwd);
+}
+
+/* ---------- recall: simple lexical scoring ---------- */
+function tokenize(s) {
+  return norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/).filter(function(w){ return w.length > 1; });
+}
+function scoreClaim(claim, queryTokens) {
+  if (!queryTokens.length) return 0;
+  var fields = [
+    { text: claim.subject, w: 3 }, { text: claim.predicate, w: 2 },
+    { text: claim.value, w: 2 }, { text: claim.tags.join(" "), w: 2.5 },
+    { text: claim.source, w: 0.5 }
+  ].map(function(f){ return { tokens: tokenize(f.text), raw: norm(f.text), w: f.w }; });
+  var score = 0;
+  queryTokens.forEach(function(q) {
+    fields.forEach(function(f) {
+      if (f.tokens.indexOf(q) !== -1) score += f.w;
+      else if (f.tokens.some(function(tok){
+        return Math.min(tok.length, q.length) >= 4 && (tok.indexOf(q) === 0 || q.indexOf(tok) === 0);
+      })) score += f.w * 0.5;
+      else if (f.raw.indexOf(q) !== -1) score += f.w * 0.35;
+    });
+  });
+  return Math.round(score * claim.confidence * 100) / 100;
+}
+function recall(query) {
+  var tokens = tokenize(query);
+  if (!tokens.length) return [];
+  return effectiveActive()
+    .map(function(c){ return { claim: c, score: scoreClaim(c, tokens) }; })
+    .filter(function(r){ return r.score > 0; })
+    .sort(function(a, b){ return b.score - a.score || Date.parse(b.claim.createdAt) - Date.parse(a.claim.createdAt); });
+}
+
+/* ---------- buildContext ---------- */
+function estimateTokens(text) { return Math.ceil(text.length / 4); }
+function claimLine(c) {
+  var line = "- " + c.subject + " " + c.predicate + " " + c.value;
+  line += " (confidence " + c.confidence.toFixed(2);
+  if (c.source) line += ", source: " + c.source;
+  line += ")";
+  if (c.tags.length) line += " [" + c.tags.join(", ") + "]";
+  return line;
+}
+function buildContext(query, budget) {
+  var header = state.lang === "pt" ? "## Memória relevante (MemViva)" : "## Relevant memory (MemViva)";
+  var ranked;
+  if (query && query.trim()) {
+    ranked = recall(query).map(function(r){ return r.claim; });
+  } else {
+    ranked = effectiveActive().slice().sort(function(a, b){
+      return b.confidence - a.confidence || Date.parse(b.createdAt) - Date.parse(a.createdAt);
+    });
+  }
+  var lines = [header], used = estimateTokens(header), included = 0;
+  for (var i = 0; i < ranked.length; i++) {
+    var line = claimLine(ranked[i]);
+    var cost = estimateTokens(line) + 1;
+    if (used + cost > budget) continue;
+    lines.push(line); used += cost; included++;
+  }
+  return { text: included ? lines.join("\n") : "", used: included ? used : 0, included: included, budget: budget };
+}
+
+/* ---------- export / import JSONL ---------- */
+function exportJSONL() {
+  return state.claims.map(function(c){ return JSON.stringify(c); }).join("\n");
+}
+function importJSONL(text) {
+  var ok = 0, skip = 0, bad = 0;
+  var existing = {};
+  state.claims.forEach(function(c){ existing[c.id] = true; });
+  text.split(/\r?\n/).forEach(function(line) {
+    line = line.trim();
+    if (!line) return;
+    var parsed;
+    try { parsed = JSON.parse(line); } catch (e) { bad++; return; }
+    if (!isValidClaim(parsed)) { bad++; return; }
+    var claim = normalizeClaim(parsed);
+    if (existing[claim.id]) { skip++; return; }
+    existing[claim.id] = true;
+    state.claims.push(claim); ok++;
+  });
+  reconcile();
+  save();
+  return { ok: ok, skip: skip, bad: bad };
+}
+/* If two active claims contradict (e.g. after import), the newer supersedes the older. */
+function reconcile() {
+  var actives = state.claims.filter(function(c){ return c.status === "active"; })
+    .sort(function(a, b){ return Date.parse(a.createdAt) - Date.parse(b.createdAt); });
+  var seen = {};
+  actives.forEach(function(c) {
+    var key = norm(c.subject) + "|" + norm(c.predicate);
+    var prev = seen[key];
+    if (prev && norm(prev.value) !== norm(c.value)) {
+      prev.status = "superseded";
+      if (!c.supersedes) c.supersedes = prev.id;
+    }
+    if (!prev || prev.status !== "active" || norm(prev.value) !== norm(c.value)) seen[key] = c;
+  });
+}
+
+/* ---------- seed (fictional examples only) ---------- */
+function seed() {
+  var pt = state.lang === "pt";
+  var now = Date.now(), day = 86400000;
+  var old = normalizeClaim({
+    subject: "Ana", predicate: pt ? "prefere editor" : "prefers editor",
+    value: pt ? "editor de texto simples" : "a plain text editor",
+    source: pt ? "conversa fictícia de exemplo" : "fictional example conversation",
+    confidence: 0.7, createdAt: new Date(now - 30 * day).toISOString(),
+    tags: [pt ? "preferência" : "preference", "ferramentas"]
+  });
+  var fresh = normalizeClaim({
+    subject: "Ana", predicate: pt ? "prefere editor" : "prefers editor",
+    value: pt ? "editor com IA integrada" : "an editor with built-in AI",
+    source: pt ? "conversa fictícia de exemplo" : "fictional example conversation",
+    confidence: 0.92, createdAt: new Date(now - 2 * day).toISOString(),
+    tags: [pt ? "preferência" : "preference", "ferramentas", "ia"]
+  });
+  old.status = "superseded"; fresh.supersedes = old.id;
+  var tomb = normalizeClaim({
+    subject: pt ? "Projeto Aurora" : "Aurora project",
+    predicate: pt ? "usa banco de dados" : "uses database",
+    value: pt ? "planilha compartilhada" : "a shared spreadsheet",
+    source: pt ? "nota fictícia antiga" : "old fictional note",
+    confidence: 0.6, createdAt: new Date(now - 60 * day).toISOString(),
+    tags: ["projeto", "dados"]
+  });
+  tomb.status = "forgotten";
+  tomb.forgottenAt = new Date(now - 10 * day).toISOString();
+  tomb.forgetReason = pt ? "dado fictício desatualizado (exemplo de lápide)" : "outdated fictional data (tombstone example)";
+  state.claims = [old, tomb, fresh,
+    normalizeClaim({ subject: "Ana", predicate: pt ? "prefere" : "prefers",
+      value: pt ? "respostas curtas e diretas" : "short, direct answers",
+      source: pt ? "conversa fictícia de exemplo" : "fictional example conversation",
+      confidence: 0.95, createdAt: new Date(now - 5 * day).toISOString(),
+      tags: [pt ? "preferência" : "preference", pt ? "comunicação" : "communication"] }),
+    normalizeClaim({ subject: pt ? "Projeto Aurora" : "Aurora project",
+      predicate: pt ? "é escrito em" : "is written in", value: "TypeScript",
+      source: pt ? "README fictício" : "fictional README",
+      confidence: 0.98, createdAt: new Date(now - 4 * day).toISOString(),
+      tags: ["projeto", "stack"] }),
+    normalizeClaim({ subject: pt ? "Projeto Aurora" : "Aurora project",
+      predicate: pt ? "tem prazo de entrega em" : "has delivery deadline on",
+      value: pt ? "sexta-feira" : "Friday",
+      source: pt ? "reunião fictícia" : "fictional meeting",
+      confidence: 0.8, createdAt: new Date(now - 1 * day).toISOString(),
+      validUntil: new Date(now + 6 * day).toISOString(),
+      tags: ["projeto", "prazo"] })
+  ];
+  ui.explainId = fresh.id;
+  save();
+}
+
+/* ---------- DOM helpers (textContent only — no innerHTML) ---------- */
+function el(tag, className, text) {
+  var node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function $(id) { return document.getElementById(id); }
+function fmtDate(iso) {
+  if (!iso) return t("none");
+  var d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleString(state.lang === "pt" ? "pt-BR" : "en-US",
+    { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+var noticeTimer = null;
+function notify(msg, isError) {
+  var box = $("notice");
+  box.textContent = msg;
+  box.className = "notice show" + (isError ? " error" : "");
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(function(){ box.className = "notice"; }, 7000);
+}
+function statusLabel(c) {
+  return c.status === "active" ? t("statusActive")
+       : c.status === "superseded" ? t("statusSuperseded") : t("statusForgotten");
+}
+
+function claimCard(c, opts) {
+  opts = opts || {};
+  var card = el("article", "claim " + c.status);
+  var triple = el("div", "triple");
+  triple.appendChild(el("span", "subj", c.subject));
+  triple.appendChild(document.createTextNode(" "));
+  triple.appendChild(el("span", "pred", c.predicate));
+  triple.appendChild(document.createTextNode(" "));
+  triple.appendChild(el("span", "val", c.value));
+  card.appendChild(triple);
+
+  var meta = el("div", "meta");
+  meta.appendChild(el("span", "badge " + c.status, statusLabel(c)));
+  if (c.status === "active" && !isCurrentlyValid(c)) meta.appendChild(el("span", "badge expired", t("expired")));
+  if (opts.score != null) {
+    var s = el("span", null, t("score") + " ");
+    s.appendChild(el("span", "score-num", opts.score.toFixed(2)));
+    meta.appendChild(s);
+  }
+  meta.appendChild(el("span", null, t("confidenceShort") + " " + c.confidence.toFixed(2)));
+  if (c.source) meta.appendChild(el("span", null, t("sourceShort") + ": " + c.source));
+  meta.appendChild(el("span", null, t("createdShort") + " " + fmtDate(c.createdAt)));
+  c.tags.forEach(function(tag){ meta.appendChild(el("span", "tag", "#" + tag)); });
+  card.appendChild(meta);
+
+  if (opts.score != null) {
+    var bar = el("div", "scorebar");
+    var fill = el("i");
+    fill.style.width = Math.min(100, opts.score * 14) + "%";
+    bar.appendChild(fill);
+    card.appendChild(bar);
+  }
+  if (c.supersedes && byId(c.supersedes)) {
+    card.appendChild(el("div", "chain-note", t("supersedesNote")(byId(c.supersedes).value)));
+  }
+  var successor = supersededBy(c);
+  if (c.status === "superseded" && successor) {
+    card.appendChild(el("div", "chain-note", t("supersededByNote")(successor.value)));
+  }
+  if (c.status === "forgotten") {
+    card.appendChild(el("div", "tomb-note", t("tombNote")(c.forgetReason, fmtDate(c.forgottenAt))));
+  }
+
+  var actions = el("div", "claim-actions");
+  var explainBtn = el("button", "btn small", t("explainBtn"));
+  explainBtn.type = "button";
+  explainBtn.addEventListener("click", function() {
+    ui.explainId = c.id; renderExplain();
+    $("explain-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  actions.appendChild(explainBtn);
+  if (c.status !== "forgotten") {
+    var forgetBtn = el("button", "btn small danger", t("forgetBtn"));
+    forgetBtn.type = "button";
+    forgetBtn.addEventListener("click", function() { openForget(c); });
+    actions.appendChild(forgetBtn);
+  }
+  card.appendChild(actions);
+  return card;
+}
+
+/* ---------- rendering ---------- */
+function renderStats() {
+  $("stat-total").textContent = state.claims.length;
+  $("stat-active").textContent = state.claims.filter(function(c){ return c.status === "active"; }).length;
+  $("stat-superseded").textContent = state.claims.filter(function(c){ return c.status === "superseded"; }).length;
+  $("stat-forgotten").textContent = state.claims.filter(function(c){ return c.status === "forgotten"; }).length;
+}
+function renderClaims() {
+  var list = $("claims-list");
+  list.replaceChildren();
+  var items = state.claims
+    .filter(function(c){ return ui.filter === "all" || c.status === ui.filter; })
+    .slice()
+    .sort(function(a, b){ return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
+  if (!items.length) { list.appendChild(el("div", "empty", t("claimsEmpty"))); return; }
+  items.forEach(function(c){ list.appendChild(claimCard(c)); });
+}
+function renderRecall() {
+  var box = $("recall-results");
+  box.replaceChildren();
+  var q = $("recall-q").value;
+  if (!q.trim()) { box.appendChild(el("div", "empty", t("recallEmpty"))); return; }
+  var results = recall(q);
+  if (!results.length) { box.appendChild(el("div", "empty", t("recallNone"))); return; }
+  results.forEach(function(r){ box.appendChild(claimCard(r.claim, { score: r.score })); });
+}
+function renderExplain() {
+  var box = $("explain-body");
+  box.replaceChildren();
+  var c = ui.explainId ? byId(ui.explainId) : null;
+  if (!c) { box.appendChild(el("div", "empty", t("explainEmpty"))); return; }
+  box.appendChild(claimCard(c));
+  var dl = el("dl", "kv");
+  var rows = [
+    [t("kvId"), c.id], [t("kvStatus"), statusLabel(c)],
+    [t("kvSubject"), c.subject], [t("kvPredicate"), c.predicate], [t("kvValue"), c.value],
+    [t("kvSource"), c.source || t("none")], [t("kvConfidence"), c.confidence.toFixed(2)],
+    [t("kvTags"), c.tags.length ? c.tags.join(", ") : t("none")],
+    [t("kvCreated"), fmtDate(c.createdAt)],
+    [t("kvValidFrom"), fmtDate(c.validFrom)], [t("kvValidUntil"), fmtDate(c.validUntil)],
+    [t("kvSupersedes"), c.supersedes || t("none")]
+  ];
+  if (c.status === "forgotten") {
+    rows.push([t("kvForgottenAt"), fmtDate(c.forgottenAt)]);
+    rows.push([t("kvForgetReason"), c.forgetReason || t("none")]);
+  }
+  rows.forEach(function(r) {
+    dl.appendChild(el("dt", null, r[0]));
+    dl.appendChild(el("dd", null, r[1]));
+  });
+  box.appendChild(dl);
+
+  var chain = chainOf(c);
+  if (chain.length > 1) {
+    box.appendChild(el("h3", null, t("chainTitle")));
+    var wrap = el("div", "chain");
+    chain.forEach(function(step) {
+      var isCurrent = step.status === "active";
+      var row = el("div", "chain-step " + (isCurrent ? "current" : "old"));
+      row.appendChild(el("span", "marker"));
+      var body = el("div", "body");
+      var head = el("span", null, step.subject + " " + step.predicate + " " + step.value + " ");
+      head.appendChild(el("span", "badge " + step.status, statusLabel(step)));
+      body.appendChild(head);
+      body.appendChild(el("small", null,
+        (isCurrent ? t("chainCurrent") : t("chainOld")) + " · " + fmtDate(step.createdAt) +
+        (step.source ? " · " + t("sourceShort") + ": " + step.source : "") +
+        " · " + t("confidenceShort") + " " + step.confidence.toFixed(2)));
+      row.appendChild(body);
+      wrap.appendChild(row);
+    });
+    box.appendChild(wrap);
+  }
+}
+function renderContext() {
+  var budget = Math.max(20, parseInt($("ctx-budget").value, 10) || 300);
+  var result = buildContext($("ctx-query").value, budget);
+  $("context-out").textContent = result.text || t("contextEmpty");
+  var meter = $("token-meter");
+  meter.replaceChildren();
+  meter.appendChild(el("b", null, t("tokensUsed")(result.used, result.budget, result.included)));
+}
+function renderExport() { $("export-out").value = exportJSONL(); }
+function renderAll() {
+  renderStats(); renderClaims(); renderRecall(); renderExplain(); renderContext(); renderExport();
+}
+
+function applyLang() {
+  document.documentElement.lang = state.lang === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(function(node) {
+    var val = t(node.getAttribute("data-i18n"));
+    if (typeof val === "string") node.textContent = val;
+  });
+  document.querySelectorAll("[data-i18n-ph]").forEach(function(node) {
+    var val = t(node.getAttribute("data-i18n-ph"));
+    if (typeof val === "string") node.placeholder = val;
+  });
+  $("lang-pt").setAttribute("aria-pressed", state.lang === "pt" ? "true" : "false");
+  $("lang-en").setAttribute("aria-pressed", state.lang === "en" ? "true" : "false");
+  renderAll();
+}
+
+/* ---------- forget dialog ---------- */
+function openForget(claim) {
+  ui.forgetId = claim.id;
+  $("forget-target").textContent = claim.subject + " " + claim.predicate + " " + claim.value;
+  $("forget-reason").value = "";
+  var dlg = $("forget-dialog");
+  if (typeof dlg.showModal === "function") dlg.showModal();
+  else if (window.confirm(t("forgetTitle"))) { doForget(""); }
+}
+function doForget(reason) {
+  if (ui.forgetId && forget(ui.forgetId, reason)) {
+    notify(t("msgForgotten"));
+    renderAll();
+  }
+  ui.forgetId = null;
+}
+
+/* ---------- copy helper ---------- */
+function copyText(text, fallbackEl) {
+  function done(){ notify(t("msgCopied")); }
+  function fail(){
+    if (fallbackEl) { fallbackEl.focus(); fallbackEl.select(); }
+    notify(t("msgCopyFail"), true);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fail);
+  } else fail();
+}
+
+/* ---------- events ---------- */
+function init() {
+  load();
+  if (!state.claims.length) seed(); /* first visit: show the fictional demo */
+
+  $("lang-pt").addEventListener("click", function(){ state.lang = "pt"; save(); applyLang(); });
+  $("lang-en").addEventListener("click", function(){ state.lang = "en"; save(); applyLang(); });
+
+  $("btn-seed").addEventListener("click", function() {
+    if (state.claims.length && !window.confirm(t("msgSeedConfirm"))) return;
+    seed(); ui.filter = "active"; syncFilters(); renderAll(); notify(t("msgSeeded"));
+  });
+  $("btn-clear").addEventListener("click", function() {
+    if (!window.confirm(t("msgClearConfirm"))) return;
+    state.claims = []; ui.explainId = null; save(); renderAll(); notify(t("msgCleared"));
+  });
+
+  $("f-confidence").addEventListener("input", function(e) {
+    $("conf-val").textContent = Number(e.target.value).toFixed(2);
+  });
+
+  $("form-remember").addEventListener("submit", function(e) {
+    e.preventDefault();
+    var subject = $("f-subject").value.trim();
+    var predicate = $("f-predicate").value.trim();
+    var value = $("f-value").value.trim();
+    if (!subject || !predicate || !value) { notify(t("msgRequired"), true); return; }
+    var result = remember({
+      subject: subject, predicate: predicate, value: value,
+      source: $("f-source").value.trim(),
+      confidence: Number($("f-confidence").value),
+      tags: $("f-tags").value.split(",").map(function(s){ return s.trim(); }).filter(Boolean),
+      validFrom: $("f-valid-from").value ? new Date($("f-valid-from").value).toISOString() : null,
+      validUntil: $("f-valid-until").value ? new Date($("f-valid-until").value).toISOString() : null,
+      createdAt: new Date().toISOString()
+    });
+    ui.explainId = result.claim.id;
+    if (result.kind === "superseded") notify(t("msgSuperseded")(result.old.value));
+    else if (result.kind === "duplicate") notify(t("msgDuplicate"));
+    else notify(t("msgSaved"));
+    $("f-value").value = "";
+    renderAll();
+  });
+
+  $("recall-q").addEventListener("input", renderRecall);
+
+  function syncFilters() {
+    document.querySelectorAll("#filters [data-filter]").forEach(function(btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-filter") === ui.filter ? "true" : "false");
+    });
+  }
+  window.__memvivaSyncFilters = syncFilters;
+  document.querySelectorAll("#filters [data-filter]").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      ui.filter = btn.getAttribute("data-filter");
+      syncFilters(); renderClaims();
+    });
+  });
+
+  $("btn-context").addEventListener("click", renderContext);
+  $("ctx-budget").addEventListener("input", renderContext);
+  $("ctx-query").addEventListener("input", renderContext);
+  $("btn-context-copy").addEventListener("click", function() {
+    copyText($("context-out").textContent, null);
+  });
+
+  $("btn-download").addEventListener("click", function() {
+    var blob = new Blob([exportJSONL() + "\n"], { type: "application/x-ndjson" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "memviva-memory.jsonl";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  });
+  $("btn-copy-export").addEventListener("click", function() {
+    copyText(exportJSONL(), $("export-out"));
+  });
+  $("btn-import").addEventListener("click", function() {
+    var text = $("import-in").value;
+    if (!text.trim()) { notify(t("msgImportEmpty"), true); return; }
+    var r = importJSONL(text);
+    notify(t("msgImported")(r.ok, r.skip, r.bad), r.ok === 0 && r.bad > 0);
+    if (r.ok > 0) $("import-in").value = "";
+    renderAll();
+  });
+
+  $("forget-form").addEventListener("submit", function(e) {
+    e.preventDefault();
+    var reason = $("forget-reason").value.trim();
+    $("forget-dialog").close();
+    doForget(reason);
+  });
+  $("forget-cancel").addEventListener("click", function() {
+    ui.forgetId = null;
+    $("forget-dialog").close();
+  });
+
+  applyLang();
+}
+function syncFilters() { if (window.__memvivaSyncFilters) window.__memvivaSyncFilters(); }
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
