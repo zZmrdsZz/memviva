@@ -12,7 +12,7 @@ It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.1.1 — early.** This is a working foundation, not a finished
+> **Status: v0.1.2 — early.** This is a working foundation, not a finished
 > platform. Read the [honest limitations](#honest-limitations) before you
 > build on it.
 
@@ -44,22 +44,26 @@ MemViva's thesis is simple:
 
 ## Install
 
-MemViva is **not published on npm yet**. For now, install from source:
+MemViva is published on npm:
+
+```sh
+npm install memviva
+# or run it without installing:
+npx memviva demo
+npx memviva serve-mcp
+```
+
+Node.js >= 20 is required. The package is ESM, written in JavaScript
+with JSDoc and shipped `.d.ts` type declarations. There are **zero
+runtime dependencies** and no build step.
+
+To work from source instead:
 
 ```sh
 git clone https://github.com/zZmrdsZz/memviva.git
 cd memviva
-# No build step and no runtime dependencies.
-# Node.js >= 20 is required.
 node --version
 ```
-
-The package is ESM, written in JavaScript with JSDoc and shipped `.d.ts`
-type declarations. There are **zero runtime dependencies**.
-
-To use it from another local project, point your import at the cloned
-package (for example with a `file:` dependency in your `package.json`,
-or a relative import during development).
 
 ## Quickstart (library)
 
@@ -201,7 +205,6 @@ v0.1 is deliberately small. In particular:
 - **Not a vector database**, and not a replacement for systems like
   mem0, Letta, or Zep at scale. Those solve bigger, hosted, multi-tenant
   problems. MemViva solves the small, local, inspectable, portable one.
-- **Not on npm yet.** Install via `git clone` for now.
 
 If you need multi-user hosting, semantic retrieval over millions of
 memories, or managed infrastructure today, use a system built for that.
