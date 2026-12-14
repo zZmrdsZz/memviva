@@ -26,16 +26,17 @@ The smallest thing that proves the thesis end to end:
       `explain`) so any MCP-capable agent can use the same memory.
 - [x] Zero runtime dependencies, no build step, Node.js >= 20.
 
+Published on npm as `memviva` (`npm install memviva`), listed in the
+official MCP Registry as `io.github.zZmrdsZz/memviva`.
+
 Known v0.1 limitations (by design, stated plainly): no embeddings, no
-sync, no encryption, single-writer JSONL, not published on npm yet
-(install via `git clone`).
+sync, no encryption, single-writer JSONL.
 
 ## Next — hardening the foundation
 
 Focus: make v0.1 trustworthy before making it bigger.
 
-- Publish to npm once the package surface is stable, so installation is
-  a single command. (Until then: `git clone`.)
+- [x] Published to npm (`npm install memviva`).
 - More tests around edge cases: long supersession chains, validity
   windows, malformed import lines, token-budget packing, CLI flags.
 - Clearer errors: invalid claims, unknown ids, and unreadable files
