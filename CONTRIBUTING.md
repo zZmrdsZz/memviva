@@ -18,8 +18,8 @@ core tiny and portable.
   protocol discussion first (see `docs/PROTOCOL.md`) and must stay
   backward-compatible within a major version, or ship a migration.
 - **Honesty over hype.** Docs must state limitations plainly. Do not
-  promise features that do not exist yet (for example, npm publishing,
-  embeddings, sync, or encryption) as if they were available.
+  promise features that do not exist yet (for example, embeddings,
+  sync, or encryption) as if they were available.
 - **No personal data or secrets** in code, tests, examples, or issues.
   Use invented example data.
 
