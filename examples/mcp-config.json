@@ -1,0 +1,15 @@
+{
+    "mcpServers": {
+        "memviva": {
+            "args": [
+                "serve-mcp",
+                "--file",
+                "/path/to/memory.jsonl"
+            ],
+            "command": "memviva",
+            "env": {
+                "MEMVIVA_FILE": "/path/to/memory.jsonl"
+            }
+        }
+    }
+}
