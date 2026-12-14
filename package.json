@@ -1,1 +1,54 @@
-{"bin":{"memviva":"bin/memviva.js"},"description":"Open, portable, local-first memory layer for AI agents: auditable claims with provenance, explicit supersession and forget tombstones, in plain JSONL.","engines":{"node":">=20"},"exports":{".":{"default":"./src/index.js","types":"./src/index.d.ts"},"./mcp":{"default":"./src/mcp.js","types":"./src/mcp.d.ts"}},"files":["src","bin","demo","docs","examples","README.md","README.pt-BR.md","LICENSE","ROADMAP.md"],"keywords":["ai-agents","memory","mcp","local-first","jsonl","provenance"],"license":"MIT","main":"src/index.js","name":"memviva","repository":{"type":"git","url":"https://github.com/zZmrdsZz/memviva.git"},"scripts":{"demo":"node bin/memviva.js demo","serve-mcp":"node bin/memviva.js serve-mcp","test":"node --test"},"type":"module","types":"src/index.d.ts","version":"0.1.0"}
+{
+  "bin": {
+    "memviva": "bin/memviva.js"
+  },
+  "description": "Open, portable, local-first memory layer for AI agents: auditable claims with provenance, explicit supersession and forget tombstones, in plain JSONL.",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "default": "./src/index.js",
+      "types": "./src/index.d.ts"
+    },
+    "./mcp": {
+      "default": "./src/mcp.js",
+      "types": "./src/mcp.d.ts"
+    }
+  },
+  "files": [
+    "src",
+    "bin",
+    "demo",
+    "docs",
+    "examples",
+    "README.md",
+    "README.pt-BR.md",
+    "LICENSE",
+    "ROADMAP.md"
+  ],
+  "keywords": [
+    "ai-agents",
+    "memory",
+    "mcp",
+    "local-first",
+    "jsonl",
+    "provenance"
+  ],
+  "license": "MIT",
+  "main": "src/index.js",
+  "name": "memviva",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zZmrdsZz/memviva.git"
+  },
+  "scripts": {
+    "demo": "node bin/memviva.js demo",
+    "serve-mcp": "node bin/memviva.js serve-mcp",
+    "test": "node --test"
+  },
+  "type": "module",
+  "types": "src/index.d.ts",
+  "version": "0.1.1",
+  "mcpName": "io.github.zZmrdsZz/memviva"
+}
