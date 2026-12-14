@@ -13,7 +13,7 @@ para agentes de IA. Ele guarda a memória como afirmações explícitas
 substituição — num arquivo JSONL simples, que você pode ler, comparar
 (diff), copiar e levar com você.
 
-> **Status: v0.1.1 — começo.** É uma base funcional, não uma plataforma
+> **Status: v0.1.2 — começo.** É uma base funcional, não uma plataforma
 > pronta. Leia as [limitações honestas](#limitações-honestas) antes de
 > construir em cima dele.
 
@@ -47,23 +47,26 @@ A tese do MemViva é simples:
 
 ## Instalação
 
-O MemViva **ainda não foi publicado no npm**. Por enquanto, instale a
-partir do código-fonte:
+O MemViva está publicado no npm:
+
+```sh
+npm install memviva
+# ou rode sem instalar:
+npx memviva demo
+npx memviva serve-mcp
+```
+
+Requer Node.js >= 20. O pacote é ESM, escrito em JavaScript com JSDoc
+e declarações de tipos `.d.ts` incluídas. São **zero dependências de
+runtime** e nenhuma etapa de build.
+
+Para trabalhar a partir do código-fonte:
 
 ```sh
 git clone https://github.com/zZmrdsZz/memviva.git
 cd memviva
-# Sem etapa de build e sem dependências de runtime.
-# Requer Node.js >= 20.
 node --version
 ```
-
-O pacote é ESM, escrito em JavaScript com JSDoc e declarações de tipos
-`.d.ts` incluídas. São **zero dependências de runtime**.
-
-Para usar em outro projeto local, aponte o import para o pacote clonado
-(por exemplo, com uma dependência `file:` no seu `package.json`, ou um
-import relativo durante o desenvolvimento).
 
 ## Começo rápido (biblioteca)
 
@@ -208,7 +211,6 @@ A v0.1 é deliberadamente pequena. Em especial:
   ou Zep em escala. Eles resolvem problemas maiores, hospedados e
   multi-tenant. O MemViva resolve o pequeno, local, inspecionável e
   portátil.
-- **Ainda não está no npm.** Por enquanto, instale via `git clone`.
 
 Se você precisa hoje de hospedagem multiusuário, busca semântica sobre
 milhões de memórias ou infraestrutura gerenciada, use um sistema feito
