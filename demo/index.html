@@ -236,6 +236,24 @@
   dialog h2{margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase}
   dialog p{color:var(--muted);line-height:1.55;font-size:14px}
 
+
+  /* playground enxuto: abas, uma coisa de cada vez */
+  .play .stats{max-width:980px;margin-left:auto;margin-right:auto}
+  .play .stat{padding:12px 16px;box-shadow:5px 5px 0 var(--ink)}
+  .play .stat b{font-size:clamp(22px,3vw,32px)}
+  .play header.top{max-width:980px;margin-left:auto;margin-right:auto}
+  .play .notice{max-width:980px;margin-left:auto;margin-right:auto}
+  .tabs{display:flex;gap:10px;flex-wrap:wrap;max-width:980px;margin:0 auto 22px}
+  .tab{appearance:none;cursor:pointer;font:inherit;font-weight:900;text-transform:uppercase;font-size:15px;
+    padding:13px 24px;border-radius:999px;border:3px solid var(--ink);background:var(--white);color:var(--ink);
+    box-shadow:4px 4px 0 var(--ink);min-height:50px;transition:transform .12s,box-shadow .12s}
+  .tab:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .tab[aria-pressed="true"]{background:var(--blue);color:var(--white)}
+  .tab .n{color:var(--pink)} .tab[aria-pressed="true"] .n{color:var(--yellow)}
+  .play .grid{grid-template-columns:1fr;max-width:980px;margin:0 auto}
+  .play .io-grid{grid-template-columns:1fr;max-width:980px;margin:22px auto 0}
+  .panel-hidden{display:none !important}
+
   @media (max-width:920px){
     .grid{grid-template-columns:1fr} .io-grid{grid-template-columns:1fr}
     .stats{grid-template-columns:repeat(2,1fr)}
@@ -314,6 +332,12 @@
     <div class="stat"><b id="stat-forgotten">0</b><span data-i18n="statForgotten"></span></div>
   </div>
 
+
+  <div class="tabs" role="group" aria-label="Playground">
+    <button type="button" class="tab" data-panel="lembrar" aria-pressed="true"><span class="n">1</span> <span data-pt="Lembrar e buscar" data-en="Remember &amp; search">Lembrar e buscar</span></button>
+    <button type="button" class="tab" data-panel="claims" aria-pressed="false"><span class="n">2</span> Claims</button>
+    <button type="button" class="tab" data-panel="avancado" aria-pressed="false"><span class="n">3</span> <span data-pt="Avançado" data-en="Advanced">Avançado</span></button>
+  </div>
   <main class="grid">
     <div class="col">
 
@@ -1345,6 +1369,34 @@ document.querySelectorAll(".tool-word").forEach(function(b){
 document.getElementById("lang-pt").addEventListener("click", function(){ setTimeout(paintTemplateLang,0); });
 document.getElementById("lang-en").addEventListener("click", function(){ setTimeout(paintTemplateLang,0); });
 paintTemplateLang();
+
+/* Playground tabs: uma coisa de cada vez. */
+var PANELS = {
+  lembrar: ["h-remember","h-recall"],
+  claims: ["h-claims","h-explain"],
+  avancado: ["h-context","h-export","h-import"]
+};
+function sectionOf(headingId){
+  var h = document.getElementById(headingId);
+  return h ? h.closest("section") : null;
+}
+function showPanel(name){
+  Object.keys(PANELS).forEach(function(key){
+    PANELS[key].forEach(function(id){
+      var sec = sectionOf(id);
+      if(sec) sec.classList.toggle("panel-hidden", key !== name);
+    });
+  });
+  var io = document.querySelector(".io-grid");
+  if(io) io.classList.toggle("panel-hidden", name !== "avancado");
+  document.querySelectorAll(".tab").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-panel")===name ? "true" : "false");
+  });
+}
+document.querySelectorAll(".tab").forEach(function(b){
+  b.addEventListener("click", function(){ showPanel(b.getAttribute("data-panel")); });
+});
+showPanel("lembrar");
 </script>
 </body>
 </html>
