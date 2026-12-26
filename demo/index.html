@@ -191,6 +191,26 @@
   .tool-card code{display:block;margin-top:16px;background:var(--ink);color:#c9ffe9;border-radius:12px;
     padding:14px 16px;font-size:13px;overflow-wrap:anywhere;line-height:1.6}
 
+  /* ---------- IDENTIDADE (além da memória) ---------- */
+  .identity{background:var(--paper);padding:clamp(60px,10vh,120px) clamp(18px,4vw,56px)}
+  .identity h2{margin:0;font-size:clamp(44px,8vw,110px);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:-.03em}
+  .identity h2 .blue{color:var(--blue)}
+  .identity .lead{max-width:760px;font-size:18px;line-height:1.6;font-weight:600;margin:26px 0 44px}
+  .id-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .id-card{background:var(--white);border:3px solid var(--ink);border-radius:20px;padding:24px;
+    box-shadow:6px 6px 0 var(--ink)}
+  .id-card:nth-child(2){background:var(--yellow);transform:rotate(-1deg)}
+  .id-card:nth-child(5){background:var(--mint);transform:rotate(1deg)}
+  .id-card:nth-child(8){background:var(--blue);color:var(--white);transform:rotate(-1.2deg)}
+  .id-card h3{margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase}
+  .id-card p{margin:0;line-height:1.55;font-size:15px}
+  .id-card code{display:block;margin-top:14px;font-size:12.5px;font-weight:700;overflow-wrap:anywhere}
+  .boot{background:var(--ink);color:#c9ffe9;border:3px solid var(--ink);border-radius:16px;
+    box-shadow:8px 8px 0 var(--blue);padding:22px;margin-top:36px;white-space:pre-wrap;overflow-wrap:anywhere;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(12.5px,1.8vw,15px);line-height:1.7}
+  @media (max-width:920px){.id-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:560px){.id-grid{grid-template-columns:1fr}}
+
   /* ---------- INSTALAR (preço gigante = grátis) ---------- */
   .install{background:var(--white);padding:clamp(60px,10vh,120px) clamp(18px,4vw,56px);position:relative;overflow:hidden}
   .install h2{margin:0;font-size:clamp(44px,8vw,110px);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:-.03em}
@@ -285,7 +305,7 @@
     <div class="note p" aria-hidden="true" data-pt="esquecer deixa lápide. dá pra auditar." data-en="forgetting leaves a tombstone. fully auditable.">esquecer deixa lápide. dá pra auditar.</div>
     <div class="note m" aria-hidden="true" data-pt="um arquivo JSONL. seu. pra sempre." data-en="one JSONL file. yours. forever.">um arquivo JSONL. seu. pra sempre.</div>
     <h1><span data-pt="Memória" data-en="Memory">Memória</span><br><span class="outline" data-pt="que é" data-en="that is">que é</span> <span class="yel" data-pt="sua." data-en="yours.">sua.</span></h1>
-    <p class="hero-sub" data-pt="A memória aberta e portátil para agentes de IA. Cada fato é uma claim com proveniência — sem caixa-preta, sem refém de plataforma." data-en="The open, portable memory layer for AI agents. Every fact is a claim with provenance — no black box, no platform lock-in.">A memória aberta e portátil para agentes de IA. Cada fato é uma claim com proveniência — sem caixa-preta, sem refém de plataforma.</p>
+    <p class="hero-sub" data-pt="A camada de identidade aberta e portátil para agentes de IA: memória, perfil, objetivos, skills e políticas num arquivo seu — sem caixa-preta, sem refém de plataforma." data-en="The open, portable identity layer for AI agents: memory, profile, goals, skills and policies in a file you own — no black box, no platform lock-in.">A camada de identidade aberta e portátil para agentes de IA: memória, perfil, objetivos, skills e políticas num arquivo seu — sem caixa-preta, sem refém de plataforma.</p>
     <div class="hero-pills" aria-hidden="true">
       <span class="pill">MCP</span><span class="pill">JSONL</span><span class="pill">MIT</span><span class="pill" data-pt="zero dependências" data-en="zero dependencies">zero dependências</span>
     </div>
@@ -486,6 +506,7 @@
         <button type="button" class="tool-word" data-tool="forget" aria-pressed="false">forget</button>
         <button type="button" class="tool-word" data-tool="explain" aria-pressed="false">explain</button>
         <button type="button" class="tool-word" data-tool="stats" aria-pressed="false">stats</button>
+        <button type="button" class="tool-word" data-tool="identity_pack" aria-pressed="false">identity</button>
       </div>
       <div class="tool-card" aria-live="polite">
         <h3 id="tool-title">remember</h3>
@@ -495,14 +516,56 @@
     </div>
   </section>
 
-  <section class="install" aria-label="Instalar">
+  <section class="identity" aria-label="Identidade">
     <div class="chapter" style="color:var(--blue)">03/</div>
+    <h2><span data-pt="Além da" data-en="Beyond">Além da</span> <span class="blue" data-pt="memória" data-en="memory">memória</span></h2>
+    <p class="lead" data-pt="Memória guarda fatos. Identidade guarda quem o agente é. O MemViva guarda os dois no mesmo arquivo JSONL auditável — troque de modelo e o agente continua sendo ele mesmo." data-en="Memory stores facts. Identity stores who the agent is. MemViva keeps both in the same auditable JSONL file — switch models and the agent stays itself.">Memória guarda fatos. Identidade guarda quem o agente é. O MemViva guarda os dois no mesmo arquivo JSONL auditável — troque de modelo e o agente continua sendo ele mesmo.</p>
+    <div class="id-grid">
+      <div class="id-card"><h3 data-pt="Perfil" data-en="Profile">Perfil</h3>
+        <p data-pt="Nome, persona e valores do agente — a base de tudo." data-en="The agent's name, persona and values — the foundation.">Nome, persona e valores do agente — a base de tudo.</p>
+        <code>memviva profile set name=Muse</code></div>
+      <div class="id-card"><h3 data-pt="Objetivos" data-en="Goals">Objetivos</h3>
+        <p data-pt="Metas com progresso e prazo, que sobrevivem à troca de modelo." data-en="Goals with progress and deadlines that survive a model switch.">Metas com progresso e prazo, que sobrevivem à troca de modelo.</p>
+        <code>memviva goal add --title "primeira venda"</code></div>
+      <div class="id-card"><h3 data-pt="Tarefas" data-en="Tasks">Tarefas</h3>
+        <p data-pt="O que está aberto, ligado ao objetivo certo." data-en="What's open, linked to the right goal.">O que está aberto, ligado ao objetivo certo.</p>
+        <code>memviva task add --title "postar o lançamento"</code></div>
+      <div class="id-card"><h3 data-pt="Skills" data-en="Skills">Skills</h3>
+        <p data-pt="Instruções reutilizáveis, versionadas, que o agente carrega consigo." data-en="Reusable, versioned instructions the agent carries with it.">Instruções reutilizáveis, versionadas, que o agente carrega consigo.</p>
+        <code>memviva skill add --name "tom-de-voz"</code></div>
+      <div class="id-card"><h3 data-pt="Rotinas" data-en="Routines">Rotinas</h3>
+        <p data-pt="Diárias, semanais ou a cada N horas — o agente sabe o que vence agora." data-en="Daily, weekly or every N hours — the agent knows what's due now.">Diárias, semanais ou a cada N horas — o agente sabe o que vence agora.</p>
+        <code>memviva routine add --schedule "daily 09:00"</code></div>
+      <div class="id-card"><h3 data-pt="Políticas" data-en="Policies">Políticas</h3>
+        <p data-pt="O que pode fazer sem perguntar, o que é proibido, o que pede OK. Padrão: perguntar." data-en="What it may do without asking, what's forbidden, what needs approval. Default: ask.">O que pode fazer sem perguntar, o que é proibido, o que pede OK. Padrão: perguntar.</p>
+        <code>memviva policy set publish ask</code></div>
+      <div class="id-card"><h3 data-pt="Auditoria" data-en="Audit">Auditoria</h3>
+        <p data-pt="Registro imutável do que o agente fez — merge nenhum reescreve." data-en="An immutable log of what the agent did — no merge can rewrite it.">Registro imutável do que o agente fez — merge nenhum reescreve.</p>
+        <code>memviva audit</code></div>
+      <div class="id-card"><h3>Identity pack</h3>
+        <p data-pt="Tudo isso + memória, num pacote portátil. Um comando e o agente acorda sendo ele." data-en="All of it plus memory, in one portable pack. One command and the agent wakes up as itself.">Tudo isso + memória, num pacote portátil. Um comando e o agente acorda sendo ele.</p>
+        <code>memviva pack</code></div>
+    </div>
+    <div class="boot" aria-label="Boot context">$ memviva pack
+# Agent identity (MemViva)
+Name: Muse
+## Active goals
+- primeira venda [40%]
+## Policies
+- publish: ask
+## Memory
+- ana mora-em Osasco (source: conversa)</div>
+  </section>
+
+  <section class="install" aria-label="Instalar">
+    <div class="chapter" style="color:var(--blue)">04/</div>
     <h2><span data-pt="Instala" data-en="Install">Instala</span> <span class="blue" data-pt="em 1 linha" data-en="in 1 line">em 1 linha</span></h2>
     <div class="install-grid">
       <ul class="check">
         <li data-pt="Servidor MCP (stdio) + CLI, Node 20+" data-en="MCP server (stdio) + CLI, Node 20+">Servidor MCP (stdio) + CLI, Node 20+</li>
         <li data-pt="Zero dependências, zero conta, zero nuvem" data-en="Zero dependencies, zero account, zero cloud">Zero dependências, zero conta, zero nuvem</li>
         <li data-pt="No registro oficial do MCP: io.github.zZmrdsZz/memviva" data-en="On the official MCP Registry: io.github.zZmrdsZz/memviva">No registro oficial do MCP: io.github.zZmrdsZz/memviva</li>
+        <li data-pt="18 ferramentas MCP: memória + identidade (perfil, objetivos, skills, políticas)" data-en="18 MCP tools: memory + identity (profile, goals, skills, policies)">18 ferramentas MCP: memória + identidade (perfil, objetivos, skills, políticas)</li>
         <li data-pt="Contradições viram cadeia, esquecer deixa lápide" data-en="Contradictions become a chain, forgetting leaves a tombstone">Contradições viram cadeia, esquecer deixa lápide</li>
       </ul>
       <div>
@@ -514,7 +577,7 @@
   </section>
 
   <section class="faq" aria-label="Perguntas frequentes">
-    <div class="chapter" style="color:var(--blue)">04/</div>
+    <div class="chapter" style="color:var(--blue)">05/</div>
     <h2 data-pt="Perguntas" data-en="Questions">Perguntas</h2>
     <div class="bubbles">
       <div class="bubble b1"><h3 data-pt="Onde a memória fica?" data-en="Where does memory live?">Onde a memória fica?</h3>
@@ -525,6 +588,8 @@
         <p data-pt="Sim — e o esquecimento deixa uma lápide auditável: o que foi esquecido, quando e por quê. Apagar também é um fato." data-en="Yes — and forgetting leaves an auditable tombstone: what was forgotten, when and why. Deleting is also a fact.">Sim — e o esquecimento deixa uma lápide auditável: o que foi esquecido, quando e por quê. Apagar também é um fato.</p></div>
       <div class="bubble b4"><h3 data-pt="Quem usa isso hoje?" data-en="Who uses it today?">Quem usa isso hoje?</h3>
         <p data-pt="O agente do próprio criador usa o MemViva como memória permanente todos os dias desde 21/12/2026, consultando ele antes de qualquer projeto." data-en="The creator's own agent uses MemViva as its permanent memory every day since Dec 21, 2026, consulting it before any project.">O agente do próprio criador usa o MemViva como memória permanente todos os dias desde 21/12/2026, consultando ele antes de qualquer projeto.</p></div>
+      <div class="bubble b2"><h3 data-pt="E além da memória?" data-en="And beyond memory?">E além da memória?</h3>
+        <p data-pt="Perfil, objetivos, tarefas, skills, rotinas, políticas e auditoria moram no mesmo arquivo. O identity pack leva o agente inteiro pra qualquer modelo." data-en="Profile, goals, tasks, skills, routines, policies and audit live in the same file. The identity pack carries the whole agent to any model.">Perfil, objetivos, tarefas, skills, rotinas, políticas e auditoria moram no mesmo arquivo. O identity pack leva o agente inteiro pra qualquer modelo.</p></div>
     </div>
   </section>
 
@@ -1340,6 +1405,9 @@ var TOOL_INFO = {
   explain:{pt:"Responde \u201cpor que você acredita nisso?\u201d mostrando a cadeia inteira: origem, substituições e lápides.",
            en:"Answers \u201cwhy do you believe that?\u201d by showing the whole chain: origin, supersessions and tombstones.",
            code:'explain { id:"…" }'},
+  identity_pack:{pt:"Além da memória: perfil, objetivos, tarefas, skills, rotinas e políticas num pacote só. Troque de modelo, mantenha o agente inteiro.",
+          en:"Beyond memory: profile, goals, tasks, skills, routines and policies in one pack. Switch models, keep the whole agent.",
+          code:"identity_pack {} → quem o agente é, pronto pra boot"},
   stats:{pt:"O raio-x da memória: total, ativas, substituídas, esquecidas e expiradas. Sem abrir o arquivo.",
          en:"The memory X-ray: total, active, superseded, forgotten and expired. Without opening the file.",
          code:"stats {}"}
