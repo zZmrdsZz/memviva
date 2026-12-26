@@ -3,186 +3,291 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="MemViva — playground de memória aberta e portátil para agentes de IA.">
-<title>MemViva · Demo</title>
+<meta name="description" content="MemViva — memória aberta, portátil e auditável para agentes de IA. Claims com proveniência em JSONL, servidor MCP + CLI, zero dependências, MIT.">
+<meta name="theme-color" content="#2438ff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&display=swap" rel="stylesheet">
+<title>MemViva — memória que é sua</title>
 <style>
   :root{
-    --bg:#040b14; --bg2:#071527; --panel:rgba(10,30,52,.82); --panel2:rgba(8,22,40,.92);
-    --line:rgba(45,212,255,.28); --line-soft:rgba(45,212,255,.14);
-    --cyan:#2dd4ff; --cyan2:#67e8f9; --teal:#2dd4bf; --text:#e6f6ff; --muted:#9fc3d9;
-    --warn:#fbbf24; --danger:#fb7185; --ok:#34d399; --radius:16px;
-    --shadow:0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(45,212,255,.05), 0 0 42px rgba(45,212,255,.07);
+    --blue:#2438ff; --blue-soft:#5b6cff; --blue-deep:#16248f;
+    --paper:#f7f7f4; --white:#fff; --ink:#050505; --muted:#3d4266;
+    --pink:#ff2fb3; --yellow:#ffd23f; --mint:#7dffcb; --coral:#ff7a59;
+    --line:#050505; --radius:18px;
+    --shadow:8px 8px 0 rgba(5,5,5,.92);
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{
-    margin:0; color:var(--text); min-height:100vh;
-    font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:
-      radial-gradient(900px 500px at 85% -10%, rgba(45,212,255,.20), transparent 60%),
-      radial-gradient(700px 450px at -10% 20%, rgba(45,212,191,.12), transparent 60%),
-      linear-gradient(180deg,var(--bg2),var(--bg) 55%);
-    background-attachment:fixed;
-  }
-  body::before{
-    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
-    background:
-      linear-gradient(rgba(45,212,255,.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(45,212,255,.05) 1px, transparent 1px);
-    background-size:44px 44px;
-    mask-image:radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 100%);
-  }
-  .wrap{position:relative; max-width:1240px; margin:0 auto; padding:28px 20px 64px}
-  a{color:var(--cyan2)}
-  :focus-visible{outline:2px solid var(--cyan); outline-offset:2px; border-radius:6px}
-
-  header.top{display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; justify-content:space-between}
-  .brand{display:flex; gap:14px; align-items:center}
-  .logo{
-    width:52px;height:52px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;
-    background:linear-gradient(145deg,rgba(45,212,255,.25),rgba(45,212,191,.10));
-    border:1px solid var(--line); box-shadow:0 0 24px rgba(45,212,255,.35), inset 0 0 18px rgba(45,212,255,.18);
-    font-size:26px; color:var(--cyan2);
-  }
-  h1{margin:0; font-size:clamp(28px,4vw,40px); letter-spacing:.02em; line-height:1.05}
-  h1 .viva{background:linear-gradient(90deg,var(--cyan),var(--teal)); -webkit-background-clip:text; background-clip:text; color:transparent}
-  .tagline{margin:6px 0 0; color:var(--muted); max-width:640px; line-height:1.5}
-  .top-actions{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-
-  .btn{
-    appearance:none; cursor:pointer; border:1px solid var(--line); color:var(--text);
-    background:rgba(45,212,255,.08); padding:10px 16px; border-radius:999px;
-    font:inherit; font-size:14px; font-weight:600; transition:background .15s, box-shadow .15s, transform .1s;
-  }
-  .btn:hover{background:rgba(45,212,255,.18); box-shadow:0 0 16px rgba(45,212,255,.25)}
-  .btn:active{transform:translateY(1px)}
-  .btn.primary{background:linear-gradient(90deg,#0891b2,#0d9488); border-color:rgba(103,232,249,.6); color:#f0fdff}
-  .btn.primary:hover{box-shadow:0 0 22px rgba(45,212,255,.45)}
-  .btn.danger{border-color:rgba(251,113,133,.5); background:rgba(251,113,133,.08)}
-  .btn.danger:hover{background:rgba(251,113,133,.18); box-shadow:0 0 16px rgba(251,113,133,.25)}
-  .btn.small{padding:6px 12px; font-size:13px}
-  .btn[aria-pressed="true"]{background:rgba(45,212,255,.28); box-shadow:inset 0 0 0 1px var(--cyan)}
-  .lang-toggle{display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden}
-  .lang-toggle button{appearance:none;border:0;cursor:pointer;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:13px;padding:10px 14px}
-  .lang-toggle button[aria-pressed="true"]{background:rgba(45,212,255,.25); color:var(--text)}
-
-  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:26px 0 18px}
-  .stat{background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow)}
-  .stat b{display:block; font-size:26px; color:var(--cyan2); line-height:1.1}
-  .stat span{color:var(--muted); font-size:13px}
-
-  .grid{display:grid; grid-template-columns:minmax(340px,5fr) minmax(0,7fr); gap:18px; align-items:start}
-  .col{display:grid; gap:18px; min-width:0}
-  section.card{
-    background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius);
-    padding:20px; box-shadow:var(--shadow); backdrop-filter:blur(6px);
-  }
-  section.card h2{margin:0 0 4px; font-size:19px; display:flex; align-items:center; gap:9px}
-  section.card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);flex:0 0 auto}
-  .hint{margin:0 0 16px; color:var(--muted); font-size:13.5px; line-height:1.55}
-  .hint code, code.inline{color:var(--cyan2); background:rgba(45,212,255,.10); padding:1px 6px; border-radius:6px; font-size:.92em}
-
-  form .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
-  .field{margin-bottom:12px; min-width:0}
-  label{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px}
-  input[type="text"],input[type="search"],input[type="number"],input[type="datetime-local"],textarea,select{
-    width:100%; color:var(--text); background:rgba(3,12,24,.75); border:1px solid var(--line-soft);
-    border-radius:10px; padding:10px 12px; font:inherit; font-size:14.5px;
-  }
-  input::placeholder,textarea::placeholder{color:#5f87a0}
-  input:focus,textarea:focus,select:focus{border-color:var(--cyan); outline:none; box-shadow:0 0 0 3px rgba(45,212,255,.18)}
-  textarea{resize:vertical; min-height:84px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.55}
-  input[type="range"]{width:100%; accent-color:var(--cyan)}
-  .conf-line{display:flex; justify-content:space-between; align-items:baseline}
-  .conf-val{color:var(--cyan2); font-weight:700; font-variant-numeric:tabular-nums}
-  .form-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:4px}
-
-  .filters{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px}
-  .claim{
-    border:1px solid var(--line-soft); border-radius:12px; padding:14px 16px; margin-bottom:10px;
-    background:var(--panel2); position:relative;
-  }
-  .claim.active{border-left:3px solid var(--teal)}
-  .claim.superseded{border-left:3px solid var(--warn); opacity:.78}
-  .claim.forgotten{border-left:3px solid var(--danger); opacity:.78}
-  .claim .triple{font-size:15.5px; line-height:1.5; overflow-wrap:anywhere}
-  .claim .triple .subj{color:var(--cyan2); font-weight:700}
-  .claim .triple .pred{color:var(--muted); font-style:italic}
-  .claim .triple .val{font-weight:600}
-  .claim.superseded .val,.claim.forgotten .val{text-decoration:line-through; text-decoration-thickness:1px}
-  .meta{display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; color:var(--muted); font-size:12.5px}
-  .badge{display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; letter-spacing:.03em; text-transform:uppercase}
-  .badge.active{background:rgba(52,211,153,.16); color:var(--ok); border:1px solid rgba(52,211,153,.45)}
-  .badge.superseded{background:rgba(251,191,36,.14); color:var(--warn); border:1px solid rgba(251,191,36,.45)}
-  .badge.forgotten{background:rgba(251,113,133,.14); color:var(--danger); border:1px solid rgba(251,113,133,.45)}
-  .badge.expired{background:rgba(159,195,217,.12); color:var(--muted); border:1px solid rgba(159,195,217,.4)}
-  .tag{display:inline-block; padding:1px 8px; border-radius:999px; background:rgba(45,212,255,.10); border:1px solid var(--line-soft); color:var(--cyan2); font-size:11.5px}
-  .claim-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px}
-  .chain-note{margin-top:9px; font-size:12.5px; color:var(--warn)}
-  .tomb-note{margin-top:9px; font-size:12.5px; color:var(--danger)}
-  .empty{color:var(--muted); text-align:center; padding:26px 12px; border:1px dashed var(--line-soft); border-radius:12px; line-height:1.6}
-
-  .scorebar{height:6px; border-radius:99px; background:rgba(45,212,255,.12); margin-top:10px; overflow:hidden}
-  .scorebar i{display:block; height:100%; background:linear-gradient(90deg,var(--cyan),var(--teal)); border-radius:99px}
-  .score-num{color:var(--cyan2); font-weight:700; font-variant-numeric:tabular-nums}
-
-  .kv{display:grid; grid-template-columns:150px 1fr; gap:7px 14px; font-size:13.5px; margin:12px 0}
-  .kv dt{color:var(--muted); font-weight:600}
-  .kv dd{margin:0; overflow-wrap:anywhere}
-  .chain{display:grid; gap:0; margin-top:8px}
-  .chain-step{display:flex; gap:12px; padding:10px 0; border-top:1px solid var(--line-soft)}
-  .chain-step .marker{flex:0 0 auto; width:12px; height:12px; margin-top:4px; border-radius:50%; border:2px solid var(--cyan); background:transparent}
-  .chain-step.current .marker{background:var(--teal); border-color:var(--teal); box-shadow:0 0 10px var(--teal)}
-  .chain-step.old .marker{border-color:var(--warn)}
-  .chain-step .body{min-width:0; overflow-wrap:anywhere; font-size:14px; line-height:1.5}
-  .chain-step .body small{color:var(--muted); display:block; margin-top:2px}
-
-  pre.context{
-    white-space:pre-wrap; overflow-wrap:anywhere; background:rgba(3,12,24,.8);
-    border:1px solid var(--line-soft); border-radius:12px; padding:14px 16px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; line-height:1.65;
-    margin:12px 0 0; max-height:340px; overflow:auto;
-  }
-  .budget-line{display:grid; grid-template-columns:1fr 130px; gap:12px; align-items:end}
-  .token-meter{margin-top:12px; font-size:13px; color:var(--muted)}
-  .token-meter b{color:var(--cyan2)}
-
-  .io-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:18px}
-  .notice{
-    margin:18px 0 0; padding:12px 16px; border-radius:12px; font-size:14px; line-height:1.55;
-    border:1px solid rgba(45,212,191,.45); background:rgba(45,212,191,.10); display:none;
-  }
-  .notice.show{display:block}
-  .notice.error{border-color:rgba(251,113,133,.55); background:rgba(251,113,133,.10)}
-  footer{margin-top:34px; color:var(--muted); font-size:13px; line-height:1.6; text-align:center}
+  body{margin:0;color:var(--ink);background:var(--paper);overflow-x:hidden;
+    font-family:"Archivo",ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{position:relative;max-width:none;margin:0;padding:0}
+  a{color:var(--blue)}
+  :focus-visible{outline:3px solid var(--pink);outline-offset:3px;border-radius:4px}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-  dialog{
-    border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); color:var(--text);
-    padding:22px; max-width:min(440px,92vw); box-shadow:var(--shadow);
-  }
-  dialog::backdrop{background:rgba(2,6,14,.72); backdrop-filter:blur(3px)}
-  dialog h2{margin:0 0 8px; font-size:18px}
-  dialog p{color:var(--muted); line-height:1.55; font-size:14px}
+  /* ---------- HERO (template: azul elétrico, tipo pôster) ---------- */
+  .hero{background:var(--blue);color:var(--white);min-height:100svh;position:relative;
+    padding:22px clamp(18px,4vw,56px) 0;display:flex;flex-direction:column;overflow:hidden}
+  .hero-top{display:flex;justify-content:space-between;align-items:center;gap:16px;position:relative;z-index:3}
+  .hero-logo{font-weight:900;font-size:24px;letter-spacing:-.02em;text-transform:uppercase}
+  .hero-logo span{color:var(--yellow)}
+  .hero-cta{background:var(--pink);color:var(--ink);font-weight:800;text-decoration:none;
+    padding:14px 26px;border-radius:999px;font-size:15px;border:2px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s;min-height:48px;display:inline-flex;align-items:center}
+  .hero-cta:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+  .hero h1{margin:auto 0 0;font-size:clamp(56px,12.5vw,190px);line-height:.86;letter-spacing:-.03em;
+    font-weight:900;text-transform:uppercase;position:relative;z-index:2}
+  .hero h1 .outline{color:transparent;-webkit-text-stroke:3px var(--white)}
+  .hero h1 .yel{color:var(--yellow)}
+  .hero-sub{max-width:520px;font-size:clamp(16px,2vw,20px);line-height:1.45;font-weight:500;margin:26px 0 0;position:relative;z-index:2}
+  .hero-pills{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 0;position:relative;z-index:2}
+  .pill{background:var(--white);color:var(--ink);font-weight:800;font-size:13px;padding:8px 16px;
+    border-radius:999px;border:2px solid var(--ink);transform:rotate(-2deg)}
+  .pill:nth-child(2){background:var(--yellow);transform:rotate(2deg)}
+  .pill:nth-child(3){background:var(--mint);transform:rotate(-1deg)}
+  .pill:nth-child(4){background:var(--pink);color:var(--white);transform:rotate(3deg)}
+  .hero-window{background:var(--white);color:var(--ink);border:3px solid var(--ink);border-radius:20px;
+    box-shadow:10px 10px 0 var(--ink);margin:44px 0 -70px;padding:20px 22px;max-width:760px;
+    transform:rotate(-1.2deg);position:relative;z-index:2}
+  .hero-window .bar{display:flex;gap:8px;margin-bottom:14px}
+  .hero-window .bar i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);display:block}
+  .hero-window code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(12px,1.6vw,15px);
+    line-height:1.7;display:block;overflow-wrap:anywhere}
+  .hero-window .k{color:var(--blue);font-weight:700}
+  .note{position:absolute;font-weight:700;font-size:14px;line-height:1.35;padding:16px;width:170px;
+    border:2px solid var(--ink);box-shadow:5px 5px 0 rgba(5,5,5,.85);z-index:3}
+  .note.y{background:var(--yellow);color:var(--ink);right:clamp(14px,6vw,90px);top:19%;transform:rotate(5deg)}
+  .note.p{background:var(--pink);color:var(--white);right:clamp(60px,14vw,230px);top:47%;transform:rotate(-6deg)}
+  .note.m{background:var(--mint);color:var(--ink);right:clamp(10px,3vw,50px);bottom:24%;transform:rotate(3deg)}
+  .spark{position:absolute;color:var(--yellow);font-size:44px;z-index:1;line-height:1}
+  .chapter{font-weight:900;font-size:clamp(28px,4vw,54px);letter-spacing:-.02em}
+
+  /* ---------- MANIFESTO ---------- */
+  .manifesto{background:var(--blue);color:var(--white);padding:clamp(70px,12vh,140px) clamp(18px,4vw,56px)}
+  .manifesto p{margin:0;font-size:clamp(34px,6.2vw,92px);line-height:.98;font-weight:900;
+    text-transform:uppercase;letter-spacing:-.025em;max-width:12ch}
+  .manifesto p .yel{color:var(--yellow)}
+  .manifesto small{display:block;margin-top:34px;font-size:16px;font-weight:500;text-transform:none;
+    letter-spacing:0;max-width:560px;line-height:1.55}
+
+  /* ---------- PLAYGROUND (canvas branco) ---------- */
+  .play{background:var(--paper);padding:clamp(56px,9vh,110px) clamp(18px,4vw,56px) 80px;
+    background-image:radial-gradient(rgba(36,56,255,.16) 1.6px,transparent 1.6px);background-size:26px 26px}
+  .play-head{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between;margin-bottom:30px}
+  .play-head h2{margin:0;font-size:clamp(40px,7vw,96px);line-height:.9;font-weight:900;text-transform:uppercase;letter-spacing:-.03em}
+  .play-head h2 .blue{color:var(--blue)}
+  header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;
+    background:var(--white);border:3px solid var(--ink);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:18px 20px;margin-bottom:22px}
+  .brand{display:flex;gap:14px;align-items:center}
+  .logo{width:52px;height:52px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;
+    background:var(--blue);border:2px solid var(--ink);font-size:26px;color:var(--yellow);font-weight:900}
+  header.top h1{margin:0;font-size:30px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:1}
+  header.top h1 .viva{color:var(--blue)}
+  .tagline{margin:6px 0 0;color:var(--muted);max-width:640px;line-height:1.5;font-size:14.5px}
+  .top-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{appearance:none;cursor:pointer;border:2px solid var(--ink);color:var(--ink);background:var(--white);
+    padding:11px 18px;border-radius:999px;font:inherit;font-size:14px;font-weight:800;min-height:44px;
+    box-shadow:3px 3px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+  .btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .btn.primary{background:var(--pink);color:var(--white)}
+  .btn.danger{background:var(--yellow)}
+  .btn.small{padding:7px 13px;font-size:13px;min-height:38px}
+  .btn[aria-pressed="true"]{background:var(--blue);color:var(--white)}
+  .lang-toggle{display:flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:var(--white);box-shadow:3px 3px 0 var(--ink)}
+  .lang-toggle button{appearance:none;border:0;cursor:pointer;background:transparent;color:var(--muted);
+    font:inherit;font-weight:800;font-size:13px;padding:11px 15px;min-height:44px}
+  .lang-toggle button[aria-pressed="true"]{background:var(--ink);color:var(--yellow)}
+  .notice{margin:0 0 20px;padding:14px 18px;border-radius:14px;font-size:14.5px;line-height:1.55;font-weight:600;
+    border:2px solid var(--ink);background:var(--mint);box-shadow:4px 4px 0 var(--ink);display:none}
+  .notice.show{display:block}
+  .notice.error{background:#ffb3d9}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0 0 22px}
+  .stat{border:3px solid var(--ink);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);background:var(--white)}
+  .stat:nth-child(1){background:var(--blue);color:var(--white);transform:rotate(-1deg)}
+  .stat:nth-child(2){background:var(--yellow);transform:rotate(1deg)}
+  .stat:nth-child(3){background:var(--white);transform:rotate(-.6deg)}
+  .stat:nth-child(4){background:var(--pink);color:var(--white);transform:rotate(.8deg)}
+  .stat b{display:block;font-size:clamp(30px,4vw,46px);font-weight:900;line-height:1}
+  .stat span{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:minmax(340px,5fr) minmax(0,7fr);gap:22px;align-items:start}
+  .col{display:grid;gap:22px;min-width:0}
+  section.card{background:var(--white);border:3px solid var(--ink);border-radius:var(--radius);
+    padding:22px;box-shadow:var(--shadow)}
+  section.card h2{margin:0 0 6px;font-size:21px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;
+    display:flex;align-items:center;gap:10px}
+  section.card h2 .dot{width:13px;height:13px;border-radius:3px;background:var(--pink);border:2px solid var(--ink);flex:0 0 auto;transform:rotate(45deg)}
+  .hint{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.55}
+  .hint code,code.inline{color:var(--blue);background:#e4e7ff;padding:1px 6px;border-radius:6px;font-size:.92em;font-weight:700}
+  form .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:12px;min-width:0}
+  label{display:block;font-size:13px;font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em}
+  input[type="text"],input[type="search"],input[type="number"],input[type="datetime-local"],textarea,select{
+    width:100%;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;
+    padding:11px 13px;font:inherit;font-size:14.5px;min-height:46px}
+  input::placeholder,textarea::placeholder{color:#7a7fa3}
+  input:focus,textarea:focus,select:focus{outline:3px solid var(--yellow);outline-offset:1px;background:var(--white)}
+  textarea{resize:vertical;min-height:84px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55}
+  input[type="range"]{width:100%;accent-color:var(--pink);min-height:32px}
+  .conf-line{display:flex;justify-content:space-between;align-items:baseline}
+  .conf-val{color:var(--blue);font-weight:900;font-variant-numeric:tabular-nums}
+  .form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .claim{border:2px solid var(--ink);border-radius:14px;padding:15px 17px;margin-bottom:12px;background:var(--paper);position:relative}
+  .claim.active{border-left:10px solid var(--blue)}
+  .claim.superseded{border-left:10px solid var(--yellow);opacity:.85}
+  .claim.forgotten{border-left:10px solid var(--pink);opacity:.85}
+  .claim .triple{font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
+  .claim .triple .subj{color:var(--blue);font-weight:900}
+  .claim .triple .pred{color:var(--muted);font-style:italic}
+  .claim .triple .val{font-weight:700}
+  .claim.superseded .val,.claim.forgotten .val{text-decoration:line-through;text-decoration-thickness:2px}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--muted);font-size:12.5px;font-weight:600}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:900;
+    letter-spacing:.04em;text-transform:uppercase;border:2px solid var(--ink)}
+  .badge.active{background:var(--mint)} .badge.superseded{background:var(--yellow)}
+  .badge.forgotten{background:var(--pink);color:var(--white)} .badge.expired{background:#d9dcef}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#e4e7ff;border:1.5px solid var(--ink);font-size:11.5px;font-weight:700}
+  .claim-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+  .chain-note{margin-top:9px;font-size:12.5px;font-weight:700;color:#8a6400}
+  .tomb-note{margin-top:9px;font-size:12.5px;font-weight:700;color:#b3006e}
+  .empty{color:var(--muted);text-align:center;padding:26px 12px;border:2px dashed var(--ink);border-radius:14px;line-height:1.6;font-weight:600}
+  .scorebar{height:10px;border-radius:99px;background:#e4e7ff;border:1.5px solid var(--ink);margin-top:10px;overflow:hidden}
+  .scorebar i{display:block;height:100%;background:var(--pink);border-radius:99px}
+  .score-num{color:var(--blue);font-weight:900;font-variant-numeric:tabular-nums}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:7px 14px;font-size:13.5px;margin:12px 0}
+  .kv dt{color:var(--muted);font-weight:800} .kv dd{margin:0;overflow-wrap:anywhere}
+  .chain{display:grid;gap:0;margin-top:8px}
+  .chain-step{display:flex;gap:12px;padding:10px 0;border-top:2px solid #e4e7ff}
+  .chain-step .marker{flex:0 0 auto;width:14px;height:14px;margin-top:4px;border-radius:50%;border:3px solid var(--blue);background:var(--white)}
+  .chain-step.current .marker{background:var(--mint);border-color:var(--ink)}
+  .chain-step.old .marker{border-color:#c79a00}
+  .chain-step .body{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+  .chain-step .body small{color:var(--muted);display:block;margin-top:2px}
+  pre.context{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);color:#c9ffe9;
+    border:3px solid var(--ink);border-radius:14px;padding:16px 18px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.65;
+    margin:12px 0 0;max-height:340px;overflow:auto}
+  .budget-line{display:grid;grid-template-columns:1fr 130px;gap:12px;align-items:end}
+  .token-meter{margin-top:12px;font-size:13px;color:var(--muted);font-weight:600}
+  .token-meter b{color:var(--blue)}
+  .io-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:22px}
+
+  /* ---------- FERRAMENTAS (pilha de palavras) ---------- */
+  .tools{background:var(--blue);color:var(--white);padding:clamp(60px,10vh,120px) clamp(18px,4vw,56px)}
+  .tools-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(24px,5vw,70px);align-items:center}
+  .tool-word{display:block;width:100%;text-align:left;background:none;border:0;cursor:pointer;color:var(--blue-soft);
+    font:inherit;font-weight:900;text-transform:uppercase;letter-spacing:-.03em;line-height:.95;
+    font-size:clamp(44px,8vw,110px);padding:2px 0;transition:color .15s,transform .15s}
+  .tool-word:hover{color:#aab4ff}
+  .tool-word[aria-pressed="true"]{color:var(--white);transform:translateX(14px)}
+  .tool-word[aria-pressed="true"]::before{content:"● ";color:var(--yellow);font-size:.45em;vertical-align:middle}
+  .tool-card{background:var(--white);color:var(--ink);border:3px solid var(--ink);border-radius:20px;
+    box-shadow:10px 10px 0 var(--ink);padding:28px;transform:rotate(1.5deg)}
+  .tool-card h3{margin:0 0 10px;font-size:28px;font-weight:900;text-transform:uppercase}
+  .tool-card p{margin:0;line-height:1.6;font-size:16px}
+  .tool-card code{display:block;margin-top:16px;background:var(--ink);color:#c9ffe9;border-radius:12px;
+    padding:14px 16px;font-size:13px;overflow-wrap:anywhere;line-height:1.6}
+
+  /* ---------- INSTALAR (preço gigante = grátis) ---------- */
+  .install{background:var(--white);padding:clamp(60px,10vh,120px) clamp(18px,4vw,56px);position:relative;overflow:hidden}
+  .install h2{margin:0;font-size:clamp(44px,8vw,110px);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:-.03em}
+  .install h2 .blue{color:var(--blue)}
+  .install-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,70px);margin-top:44px;align-items:start}
+  .check{list-style:none;margin:0;padding:0;display:grid;gap:14px;font-size:17px;font-weight:600}
+  .check li{display:flex;gap:12px;align-items:flex-start;line-height:1.45}
+  .check li::before{content:"";flex:0 0 auto;width:16px;height:16px;margin-top:4px;background:var(--blue);border:2px solid var(--ink)}
+  .free{font-size:clamp(70px,13vw,190px);font-weight:900;line-height:.85;letter-spacing:-.04em;color:var(--blue)}
+  .free small{display:block;font-size:16px;letter-spacing:0;color:var(--ink);font-weight:700;margin-top:14px;line-height:1.5}
+  .stamp{display:inline-block;margin-top:22px;border:3px solid var(--pink);color:var(--pink);font-weight:900;
+    text-transform:uppercase;padding:8px 18px;border-radius:10px;transform:rotate(-5deg);font-size:18px}
+  .install-cmd{background:var(--ink);color:#c9ffe9;border-radius:16px;padding:20px 22px;margin-top:34px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(13px,2vw,17px);
+    line-height:1.8;overflow-wrap:anywhere;border:3px solid var(--ink);box-shadow:8px 8px 0 var(--blue)}
+
+  /* ---------- FAQ balões ---------- */
+  .faq{background:var(--paper);padding:clamp(60px,10vh,120px) clamp(18px,4vw,56px)}
+  .faq h2{margin:0 0 44px;font-size:clamp(44px,8vw,110px);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:-.03em}
+  .bubbles{display:flex;flex-wrap:wrap;gap:20px;max-width:1100px}
+  .bubble{border:3px solid var(--ink);border-radius:28px;padding:24px 26px;max-width:480px;box-shadow:6px 6px 0 var(--ink)}
+  .bubble h3{margin:0 0 8px;font-size:19px;font-weight:900;line-height:1.25}
+  .bubble p{margin:0;line-height:1.6;font-size:15px}
+  .bubble.b1{background:var(--yellow);transform:rotate(-1.5deg)}
+  .bubble.b2{background:var(--white);transform:rotate(1.2deg);margin-top:34px}
+  .bubble.b3{background:var(--pink);color:var(--white);transform:rotate(-1deg)}
+  .bubble.b4{background:var(--blue);color:var(--white);transform:rotate(1.6deg);margin-top:26px}
+
+  /* ---------- FOOTER grade blueprint ---------- */
+  .foot{background:var(--blue);color:var(--white);padding:0}
+  .foot-cta{padding:clamp(56px,9vh,100px) clamp(18px,4vw,56px) 40px}
+  .foot-cta p{margin:0 0 28px;font-size:clamp(40px,7.5vw,104px);font-weight:900;text-transform:uppercase;
+    line-height:.92;letter-spacing:-.03em}
+  .foot-grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid rgba(255,255,255,.55)}
+  .foot-grid a,.foot-grid span{color:var(--white);text-decoration:none;font-weight:800;text-transform:uppercase;
+    font-size:14px;padding:22px clamp(14px,2.5vw,32px);border-right:1.5px solid rgba(255,255,255,.55);display:block}
+  .foot-grid a:hover{background:var(--pink)}
+  .foot-grid span{font-weight:600;text-transform:none;opacity:.85}
+  footer.legacy{display:none}
+  dialog{border:3px solid var(--ink);border-radius:var(--radius);background:var(--white);color:var(--ink);
+    padding:24px;max-width:min(440px,92vw);box-shadow:10px 10px 0 var(--ink)}
+  dialog::backdrop{background:rgba(22,36,143,.55)}
+  dialog h2{margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase}
+  dialog p{color:var(--muted);line-height:1.55;font-size:14px}
 
   @media (max-width:920px){
-    .grid{grid-template-columns:1fr}
-    .io-grid{grid-template-columns:1fr}
+    .grid{grid-template-columns:1fr} .io-grid{grid-template-columns:1fr}
     .stats{grid-template-columns:repeat(2,1fr)}
+    .tools-grid,.install-grid{grid-template-columns:1fr}
+    .note{display:none}
+    .foot-grid{grid-template-columns:repeat(2,1fr)}
+    .hero{min-height:auto;padding-bottom:90px}
+    .hero-window{margin-bottom:-120px}
+    .manifesto{padding-top:150px}
   }
   @media (max-width:560px){
-    .wrap{padding:20px 14px 48px}
-    form .row{grid-template-columns:1fr}
-    .budget-line{grid-template-columns:1fr}
-    .kv{grid-template-columns:1fr; gap:2px 0}
-    .kv dd{margin-bottom:8px}
-    section.card{padding:16px}
+    form .row{grid-template-columns:1fr} .budget-line{grid-template-columns:1fr}
+    .kv{grid-template-columns:1fr;gap:2px 0} .kv dd{margin-bottom:8px}
+    section.card{padding:17px} .bubble{max-width:100%}
   }
-  @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} *{transition:none !important} }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none !important}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
+
+  <section class="hero" aria-label="MemViva">
+    <div class="hero-top">
+      <div class="hero-logo">Mem<span>Viva</span> ◉</div>
+      <a class="hero-cta" href="#playground" data-pt="Testar agora" data-en="Try it now">Testar agora</a>
+    </div>
+    <span class="spark" style="left:46%;top:16%" aria-hidden="true">✦</span>
+    <span class="spark" style="left:6%;bottom:34%;font-size:30px" aria-hidden="true">✦</span>
+    <div class="note y" aria-hidden="true" data-pt="fato novo? o antigo fica na cadeia. nada some." data-en="new fact? the old one stays in the chain. nothing vanishes.">fato novo? o antigo fica na cadeia. nada some.</div>
+    <div class="note p" aria-hidden="true" data-pt="esquecer deixa lápide. dá pra auditar." data-en="forgetting leaves a tombstone. fully auditable.">esquecer deixa lápide. dá pra auditar.</div>
+    <div class="note m" aria-hidden="true" data-pt="um arquivo JSONL. seu. pra sempre." data-en="one JSONL file. yours. forever.">um arquivo JSONL. seu. pra sempre.</div>
+    <h1><span data-pt="Memória" data-en="Memory">Memória</span><br><span class="outline" data-pt="que é" data-en="that is">que é</span> <span class="yel" data-pt="sua." data-en="yours.">sua.</span></h1>
+    <p class="hero-sub" data-pt="A memória aberta e portátil para agentes de IA. Cada fato é uma claim com proveniência — sem caixa-preta, sem refém de plataforma." data-en="The open, portable memory layer for AI agents. Every fact is a claim with provenance — no black box, no platform lock-in.">A memória aberta e portátil para agentes de IA. Cada fato é uma claim com proveniência — sem caixa-preta, sem refém de plataforma.</p>
+    <div class="hero-pills" aria-hidden="true">
+      <span class="pill">MCP</span><span class="pill">JSONL</span><span class="pill">MIT</span><span class="pill" data-pt="zero dependências" data-en="zero dependencies">zero dependências</span>
+    </div>
+    <div class="hero-window" aria-hidden="true">
+      <div class="bar"><i style="background:var(--pink)"></i><i style="background:var(--yellow)"></i><i style="background:var(--mint)"></i></div>
+      <code><span class="k">$</span> npx -y memviva serve-mcp<br><span class="k">remember</span> ana · mora-em · Osasco<br><span class="k">recall</span> "onde a Ana mora?" → Osasco, com fonte e data</code>
+    </div>
+  </section>
+
+  <section class="manifesto">
+    <p><span data-pt="Modelos trocam." data-en="Models change.">Modelos trocam.</span><br><span class="yel" data-pt="Memória é identidade." data-en="Memory is identity.">Memória é identidade.</span></p>
+    <small data-pt="Hoje a memória do seu agente mora numa caixa-preta: você não sabe o que foi guardado, não consegue levar pra outra IA e, quando um fato muda, o antigo é apagado em silêncio. O MemViva guarda tudo como claims auditáveis num arquivo seu." data-en="Today your agent's memory lives in a black box: you don't know what was stored, you can't take it to another AI, and when a fact changes the old one is silently deleted. MemViva stores everything as auditable claims in a file you own.">Hoje a memória do seu agente mora numa caixa-preta: você não sabe o que foi guardado, não consegue levar pra outra IA e, quando um fato muda, o antigo é apagado em silêncio. O MemViva guarda tudo como claims auditáveis num arquivo seu.</small>
+  </section>
+
+  <div class="play" id="playground">
+    <div class="play-head">
+      <h2><span class="chapter">01/</span> <span data-pt="Play" data-en="Play">Play</span><span class="blue">ground</span></h2>
+    </div>
 
   <header class="top">
     <div class="brand">
@@ -346,8 +451,75 @@
     </section>
   </div>
 
-  <footer data-i18n="footer"></footer>
-  <footer style="margin-top:8px">
+  </div><!-- /play -->
+
+  <footer class="legacy" data-i18n="footer"></footer>
+
+  <section class="tools" aria-label="Ferramentas">
+    <div class="chapter" style="margin-bottom:26px">02/</div>
+    <div class="tools-grid">
+      <div role="group" aria-label="Ferramentas MCP">
+        <button type="button" class="tool-word" data-tool="remember" aria-pressed="true">remember</button>
+        <button type="button" class="tool-word" data-tool="recall" aria-pressed="false">recall</button>
+        <button type="button" class="tool-word" data-tool="forget" aria-pressed="false">forget</button>
+        <button type="button" class="tool-word" data-tool="explain" aria-pressed="false">explain</button>
+        <button type="button" class="tool-word" data-tool="stats" aria-pressed="false">stats</button>
+      </div>
+      <div class="tool-card" aria-live="polite">
+        <h3 id="tool-title">remember</h3>
+        <p id="tool-desc"></p>
+        <code id="tool-code"></code>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" aria-label="Instalar">
+    <div class="chapter" style="color:var(--blue)">03/</div>
+    <h2><span data-pt="Instala" data-en="Install">Instala</span> <span class="blue" data-pt="em 1 linha" data-en="in 1 line">em 1 linha</span></h2>
+    <div class="install-grid">
+      <ul class="check">
+        <li data-pt="Servidor MCP (stdio) + CLI, Node 20+" data-en="MCP server (stdio) + CLI, Node 20+">Servidor MCP (stdio) + CLI, Node 20+</li>
+        <li data-pt="Zero dependências, zero conta, zero nuvem" data-en="Zero dependencies, zero account, zero cloud">Zero dependências, zero conta, zero nuvem</li>
+        <li data-pt="No registro oficial do MCP: io.github.zZmrdsZz/memviva" data-en="On the official MCP Registry: io.github.zZmrdsZz/memviva">No registro oficial do MCP: io.github.zZmrdsZz/memviva</li>
+        <li data-pt="Contradições viram cadeia, esquecer deixa lápide" data-en="Contradictions become a chain, forgetting leaves a tombstone">Contradições viram cadeia, esquecer deixa lápide</li>
+      </ul>
+      <div>
+        <div class="free">R$0<small data-pt="grátis pra sempre, licença MIT. o arquivo de memória é seu e continua seu." data-en="free forever, MIT license. the memory file is yours and stays yours.">grátis pra sempre, licença MIT. o arquivo de memória é seu e continua seu.</small></div>
+        <span class="stamp">open source</span>
+      </div>
+    </div>
+    <div class="install-cmd">$ npx -y memviva serve-mcp<br>$ npm install memviva</div>
+  </section>
+
+  <section class="faq" aria-label="Perguntas frequentes">
+    <div class="chapter" style="color:var(--blue)">04/</div>
+    <h2 data-pt="Perguntas" data-en="Questions">Perguntas</h2>
+    <div class="bubbles">
+      <div class="bubble b1"><h3 data-pt="Onde a memória fica?" data-en="Where does memory live?">Onde a memória fica?</h3>
+        <p data-pt="Num arquivo JSONL no seu disco. Você lê, edita, versiona no git e leva pra qualquer IA que fale MCP." data-en="In a JSONL file on your disk. You can read it, edit it, version it in git and take it to any AI that speaks MCP.">Num arquivo JSONL no seu disco. Você lê, edita, versiona no git e leva pra qualquer IA que fale MCP.</p></div>
+      <div class="bubble b2"><h3 data-pt="E se um fato mudar?" data-en="What if a fact changes?">E se um fato mudar?</h3>
+        <p data-pt="O fato novo substitui o antigo explicitamente. O antigo continua na cadeia, marcado como substituído — histórico nunca é apagado em silêncio." data-en="The new fact explicitly supersedes the old one. The old one stays in the chain, marked superseded — history is never silently deleted.">O fato novo substitui o antigo explicitamente. O antigo continua na cadeia, marcado como substituído — histórico nunca é apagado em silêncio.</p></div>
+      <div class="bubble b3"><h3 data-pt="Dá pra esquecer de verdade?" data-en="Can it really forget?">Dá pra esquecer de verdade?</h3>
+        <p data-pt="Sim — e o esquecimento deixa uma lápide auditável: o que foi esquecido, quando e por quê. Apagar também é um fato." data-en="Yes — and forgetting leaves an auditable tombstone: what was forgotten, when and why. Deleting is also a fact.">Sim — e o esquecimento deixa uma lápide auditável: o que foi esquecido, quando e por quê. Apagar também é um fato.</p></div>
+      <div class="bubble b4"><h3 data-pt="Quem usa isso hoje?" data-en="Who uses it today?">Quem usa isso hoje?</h3>
+        <p data-pt="O agente do próprio criador usa o MemViva como memória permanente todos os dias desde 21/12/2026, consultando ele antes de qualquer projeto." data-en="The creator's own agent uses MemViva as its permanent memory every day since Dec 21, 2026, consulting it before any project.">O agente do próprio criador usa o MemViva como memória permanente todos os dias desde 21/12/2026, consultando ele antes de qualquer projeto.</p></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <div class="foot-cta">
+      <p><span data-pt="Sua memória." data-en="Your memory.">Sua memória.</span><br><span data-pt="Suas regras." data-en="Your rules.">Suas regras.</span></p>
+      <a class="hero-cta" href="https://github.com/zZmrdsZz/memviva" data-pt="Ver no GitHub" data-en="See it on GitHub">Ver no GitHub</a>
+    </div>
+    <nav class="foot-grid" aria-label="Links">
+      <a href="https://github.com/zZmrdsZz/memviva">GitHub</a>
+      <a href="https://www.npmjs.com/package/memviva">npm</a>
+      <a href="#playground">Playground</a>
+      <span>MemViva v0.1.3 · MIT</span>
+    </nav>
+  </div>
+
+  <footer class="legacy" style="margin-top:8px">
     <a href="https://github.com/zZmrdsZz/memviva">GitHub</a> ·
     <a href="https://www.npmjs.com/package/memviva">npm</a> ·
     <code>npm install memviva</code>
@@ -1128,6 +1300,53 @@ function init() {
 function syncFilters() { if (window.__memvivaSyncFilters) window.__memvivaSyncFilters(); }
 
 document.addEventListener("DOMContentLoaded", init);
+</script>
+
+<script>
+"use strict";
+/* Template sections: bilingual swap + tool word-stack. */
+var TOOL_INFO = {
+  remember:{pt:"Guarda um fato como claim: sujeito, predicado, valor, fonte, confiança e validade. Contradição não apaga — substitui e mantém a cadeia.",
+            en:"Stores a fact as a claim: subject, predicate, value, source, confidence and validity. A contradiction doesn't delete — it supersedes and keeps the chain.",
+            code:'remember { subject:"ana", predicate:"mora-em", value:"Osasco", source:"conversa" }'},
+  recall:{pt:"Busca na memória e devolve só o que vale agora, com score, fonte e data. Nada de contexto inflado.",
+          en:"Searches memory and returns only what is currently true, with score, source and date. No bloated context.",
+          code:'recall { query:"onde a Ana mora?" }'},
+  forget:{pt:"Esquece de verdade — e deixa uma lápide auditável com o motivo. Apagar também é um fato.",
+          en:"Truly forgets — and leaves an auditable tombstone with the reason. Deleting is also a fact.",
+          code:'forget { id:"…", reason:"pedido do usuário" }'},
+  explain:{pt:"Responde \u201cpor que você acredita nisso?\u201d mostrando a cadeia inteira: origem, substituições e lápides.",
+           en:"Answers \u201cwhy do you believe that?\u201d by showing the whole chain: origin, supersessions and tombstones.",
+           code:'explain { id:"…" }'},
+  stats:{pt:"O raio-x da memória: total, ativas, substituídas, esquecidas e expiradas. Sem abrir o arquivo.",
+         en:"The memory X-ray: total, active, superseded, forgotten and expired. Without opening the file.",
+         code:"stats {}"}
+};
+function currentLang(){ return document.getElementById("lang-en").getAttribute("aria-pressed")==="true" ? "en" : "pt"; }
+function paintTool(name){
+  var info = TOOL_INFO[name]; if(!info) return;
+  document.getElementById("tool-title").textContent = name;
+  document.getElementById("tool-desc").textContent = info[currentLang()];
+  document.getElementById("tool-code").textContent = info.code;
+  document.querySelectorAll(".tool-word").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-tool")===name ? "true" : "false");
+  });
+}
+function paintTemplateLang(){
+  var lang = currentLang();
+  document.querySelectorAll("[data-pt]").forEach(function(el){
+    el.textContent = el.getAttribute("data-"+lang);
+  });
+  var active = document.querySelector('.tool-word[aria-pressed="true"]');
+  paintTool(active ? active.getAttribute("data-tool") : "remember");
+}
+document.querySelectorAll(".tool-word").forEach(function(b){
+  b.addEventListener("click", function(){ paintTool(b.getAttribute("data-tool")); });
+  b.addEventListener("mouseenter", function(){ paintTool(b.getAttribute("data-tool")); });
+});
+document.getElementById("lang-pt").addEventListener("click", function(){ setTimeout(paintTemplateLang,0); });
+document.getElementById("lang-en").addEventListener("click", function(){ setTimeout(paintTemplateLang,0); });
+paintTemplateLang();
 </script>
 </body>
 </html>
