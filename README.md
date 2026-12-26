@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-memviva.vercel.app-00c2ff.svg)](https://memviva.vercel.app)
 [![CI](https://github.com/zZmrdsZz/memviva/actions/workflows/test.yml/badge.svg)](https://github.com/zZmrdsZz/memviva/actions/workflows/test.yml)
+[![zZmrdsZz/memviva MCP server](https://glama.ai/mcp/servers/zZmrdsZz/memviva/badges/score.svg)](https://glama.ai/mcp/servers/zZmrdsZz/memviva)
 
 **Models are interchangeable. Memory is identity.**
 
