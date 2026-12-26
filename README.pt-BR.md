@@ -14,7 +14,9 @@ para agentes de IA. Ele guarda a memória como afirmações explícitas
 substituição — num arquivo JSONL simples, que você pode ler, comparar
 (diff), copiar e levar com você.
 
-> **Status: v0.2.0 — começo.** É uma base funcional, não uma plataforma
+> **Status: v0.3.1 — além da memória.** Perfil, objetivos, tarefas, skills,
+> rotinas, políticas e auditoria junto das claims num JSONL com hash-chain:
+> a identidade inteira do agente, portátil entre modelos. Zero dependências.
 > pronta. Leia as [limitações honestas](#limitações-honestas) antes de
 > construir em cima dele.
 
@@ -174,7 +176,7 @@ MCP via stdio (JSON-RPC):
 memviva serve-mcp --file ./memory.jsonl
 ```
 
-Ele expõe cinco ferramentas: `remember`, `recall`, `forget`,
+Ele expõe dezoito ferramentas: as de memória (`remember`, `recall`, `forget`,
 `explain` e `stats`. Uma configuração de cliente pronta para adaptar está em
 [`examples/mcp-config.json`](examples/mcp-config.json).
 

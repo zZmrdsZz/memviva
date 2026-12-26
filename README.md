@@ -13,7 +13,7 @@ It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.3.0 — beyond memory.** Profile, goals, tasks, skills,
+> **Status: v0.3.1 — beyond memory.** Profile, goals, tasks, skills,
 > routines, policies and audit log join the memory claims in one
 > hash-chained JSONL file: the whole identity of the agent, portable
 > between models. Still zero dependencies, still backward compatible.

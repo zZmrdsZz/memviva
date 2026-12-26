@@ -182,6 +182,10 @@ function validateArgs(name, args) {
   for (const field of tool.inputSchema.required || []) {
     if (args[field] === undefined) throw new Error(`${name}: missing required argument "${field}"`);
   }
+  const allowed = new Set(Object.keys(tool.inputSchema.properties || {}));
+  for (const field of Object.keys(args)) {
+    if (!allowed.has(field)) throw new Error(`${name}: unknown argument "${field}"`);
+  }
   for (const [field, spec] of Object.entries(tool.inputSchema.properties || {})) {
     const v = args[field];
     if (v === undefined) continue;
@@ -196,7 +200,7 @@ function validateArgs(name, args) {
 function callTool(store, name, rawArgs = {}) {
   const args = validateArgs(name, rawArgs);
   switch (name) {
-    case "remember": return store.remember(args);
+    case "remember": { const { id: _clientId, ...claim } = args; return store.remember(claim); }
     case "remember_many": return store.rememberMany(args.claims);
     case "update": return store.update(args.id, args.patch);
     case "recall": return store.recall(args.query ?? "", args);
@@ -213,19 +217,22 @@ function callTool(store, name, rawArgs = {}) {
       if (args.action === "add") return store.addGoal(args);
       if (args.action === "list") return store.listGoals(args);
       if (args.action === "complete") return store.completeGoal(args.id);
-      return store.updateGoal(args.id, args);
+      { const { action: _a, ...patch } = args; return store.updateGoal(args.id, patch); }
     case "task":
       if (args.action === "add") return store.addTask(args);
       if (args.action === "list") return store.listTasks(args);
       if (args.action === "complete") return store.completeTask(args.id);
-      return store.updateTask(args.id, args);
+      { const { action: _a, ...patch } = args; return store.updateTask(args.id, patch); }
     case "skill":
       if (args.action === "register") return store.registerSkill(args);
       if (args.action === "get") return store.getSkill(args.name) || { found: false };
       return store.listSkills();
     case "policy":
       if (args.action === "set") return store.setPolicy({ action: args.policyAction, decision: args.decision, note: args.note });
-      if (args.action === "check") return store.checkPolicy(args.policyAction);
+      if (args.action === "check") {
+        if (!args.policyAction) throw new Error('policy: "policyAction" is required for check');
+        return store.checkPolicy(args.policyAction);
+      }
       return store.listPolicies();
     case "identity_pack": return store.identityPack(args);
     default: throw new Error(`unknown tool: ${name}`);

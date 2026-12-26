@@ -3,7 +3,7 @@
   "name": "io.github.zZmrdsZz/memviva",
   "title": "MemViva",
   "description": "Local-first identity layer for AI agents: memory, goals, skills, policies. Auditable JSONL.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "repository": {
     "url": "https://github.com/zZmrdsZz/memviva",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "memviva",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "transport": {
         "type": "stdio"
       },

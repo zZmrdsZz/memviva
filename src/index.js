@@ -8,8 +8,8 @@
 // Forgetting writes an auditable tombstone instead of erasing history.
 
 import {
-  appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync,
-  openSync, readFileSync, unlinkSync, writeFileSync,
+  appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, statSync,
+  chmodSync, ftruncateSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -39,7 +39,7 @@ export function normalize(text) {
 
 /** Tokenize into words for lexical (BM25-like) ranking. */
 export function tokenize(text) {
-  return normalize(text).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
+  return normalize(text).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1 || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t));
 }
 
 function valueKey(value) {
@@ -161,12 +161,18 @@ export function validateEvent(event) {
   }
   if (event.type === "reaffirm") {
     if (typeof event.target !== "string" || !event.target) return "reaffirm target required";
+    if (event.confidence !== undefined && !(typeof event.confidence === "number" && event.confidence >= 0 && event.confidence <= 1)) return "reaffirm confidence must be 0..1";
+    if (event.tags !== undefined && (!Array.isArray(event.tags) || event.tags.some((t) => typeof t !== "string"))) return "reaffirm tags must be strings";
     return null;
   }
   if (event.type === "record") {
     if (!RECORD_KINDS.includes(event.kind)) return `record kind must be one of ${RECORD_KINDS.join(", ")}`;
     if (!event.data || typeof event.data !== "object" || Array.isArray(event.data)) return "record data must be an object";
     try { assertJsonValue(event.data); } catch (e) { return e.message; }
+    if (event.data.id !== undefined && event.data.id !== event.id) return "record data.id must match event id";
+    if (event.kind === "routine" && event.data.schedule !== undefined && typeof event.data.schedule !== "string") return "routine schedule must be a string";
+    if (event.kind === "policy" && event.data.action !== undefined && typeof event.data.action !== "string") return "policy action must be a string";
+    if (event.updatedAt != null && Number.isNaN(new Date(event.updatedAt).getTime())) return "updatedAt is not a valid date";
     return null;
   }
   if (typeof event.subject !== "string" || !event.subject.trim() || event.subject.length > 500) return "subject invalid";
@@ -180,6 +186,12 @@ export function validateEvent(event) {
   if (event.tags !== undefined && (!Array.isArray(event.tags) || event.tags.some((t) => typeof t !== "string"))) return "tags must be strings";
   if (event.supersedes !== undefined && (!Array.isArray(event.supersedes) || event.supersedes.some((t) => typeof t !== "string"))) return "supersedes must be strings";
   if (event.namespace !== undefined && typeof event.namespace !== "string") return "namespace must be a string";
+  if (event.source !== undefined && typeof event.source !== "string") return "source must be a string";
+  if (event.links !== undefined && (!Array.isArray(event.links) ||
+      event.links.some((l) => !l || typeof l !== "object" || typeof l.rel !== "string" || typeof l.target !== "string"))) {
+    return "links must be [{rel, target}] strings";
+  }
+  if (Array.isArray(event.supersedes) && event.supersedes.includes(event.id)) return "claim cannot supersede itself";
   return null;
 }
 
@@ -204,15 +216,31 @@ export class MemoryStore {
     this.warnings = [];
     this._supersededIds = null; // cache, invalidated on ingest
     this._tokenCache = new Map();
-    if (this.file && existsSync(this.file)) {
-      const lines = readFileSync(this.file, "utf8").split("\n");
+    this._fileSize = 0;
+    this._needsNewline = false;
+    this._lockDepth = 0;
+    if (this.file && existsSync(this.file)) this.#loadFromDisk();
+  }
+
+  #loadFromDisk() {
+    {
+      const raw = readFileSync(this.file, "utf8");
+      this._needsNewline = raw.length > 0 && !raw.endsWith("\n");
+      this._tornTailBytes = null;
+      const lines = raw.split("\n");
       const lastNonEmpty = lines.reduce((acc, l, i) => (l.trim() ? i : acc), -1);
       lines.forEach((line, i) => {
         if (!line.trim()) return;
         let event;
         try { event = JSON.parse(line); }
         catch {
-          if (i === lastNonEmpty) { this.warnings.push(`ignored torn final line ${i + 1}`); return; }
+          if (i === lastNonEmpty) {
+            this.warnings.push(`ignored torn final line ${i + 1}`);
+            // Remember where good data ends so the next append can cut the
+            // torn tail instead of leaving it as a corrupt middle line.
+            this._tornTailBytes = Buffer.byteLength(lines.slice(0, i).join("\n") + (i ? "\n" : ""), "utf8");
+            return;
+          }
           throw new Error(`MemViva: corrupt JSONL at ${this.file}:${i + 1}`);
         }
         const problem = validateEvent(event);
@@ -222,7 +250,21 @@ export class MemoryStore {
         }
         this.#ingest(event);
       });
+      try { this._fileSize = statSync(this.file).size; } catch { this._fileSize = 0; }
     }
+  }
+
+  /** Reload when another process appended to the same file. */
+  #reloadIfChanged() {
+    if (!this.file || !existsSync(this.file)) return;
+    let size;
+    try { size = statSync(this.file).size; } catch { return; }
+    if (size === this._fileSize) return;
+    this.claims.clear(); this.tombstones.clear(); this.events = [];
+    this.reaffirmations.clear();
+    this.records = new Map(RECORD_KINDS.map((k) => [k, new Map()]));
+    this._tokenCache.clear(); this._supersededIds = null;
+    this.#loadFromDisk();
   }
 
   #ingest(event) {
@@ -237,7 +279,13 @@ export class MemoryStore {
     if (event.type === "record") {
       if (this.events.some((e) => e.id === event.id && e.type === "record" &&
         e.updatedAt === event.updatedAt && canonical(e.data, false) === canonical(event.data, false))) return false;
-      this.records.get(event.kind).set(event.id, event);
+      const existing = this.records.get(event.kind).get(event.id);
+      // Audit entries are immutable; other records are last-writer-wins by
+      // updatedAt so merging an older replica cannot roll state back.
+      const wins = !existing ||
+        (event.kind !== "audit" &&
+          String(event.updatedAt || "") >= String(existing.updatedAt || ""));
+      if (wins) this.records.get(event.kind).set(event.id, event);
       this.events.push(event);
       return true;
     }
@@ -268,15 +316,25 @@ export class MemoryStore {
       mkdirSync(dirname(this.file) || ".", { recursive: true, mode: 0o700 });
       const write = () => {
         const fd = openSync(this.file, "a", 0o600);
-        try { appendFileSync(fd, JSON.stringify(event) + "\n", "utf8"); fsyncSync(fd); }
+        try {
+          if (this._tornTailBytes !== null && this._tornTailBytes !== undefined) {
+            ftruncateSync(fd, this._tornTailBytes);
+            this._tornTailBytes = null; this._needsNewline = false;
+          }
+          appendFileSync(fd, (this._needsNewline ? "\n" : "") + JSON.stringify(event) + "\n", "utf8");
+          fsyncSync(fd); this._needsNewline = false;
+        }
         finally { closeSync(fd); }
       };
       if (this.lock) this.#withFileLock(write); else write();
+      try { this._fileSize = statSync(this.file).size; } catch { /* ignore */ }
     }
     return this.#ingest(event);
   }
 
   #withFileLock(fn) {
+    if (!this.file || !this.lock) return fn();
+    if (this._lockDepth > 0) return fn(); // reentrant: outer call holds it
     const lockFile = this.file + ".lock";
     const deadline = Date.now() + 5000;
     let fd = null;
@@ -284,12 +342,20 @@ export class MemoryStore {
       try { fd = openSync(lockFile, "wx"); }
       catch (err) {
         if (err.code !== "EEXIST") throw err;
+        // Steal a stale lock (holder died): older than 10s.
+        try {
+          if (Date.now() - statSync(lockFile).mtimeMs > 10000) { unlinkSync(lockFile); continue; }
+        } catch { continue; }
         if (Date.now() > deadline) throw new Error(`MemViva: could not lock ${this.file} (another writer?)`);
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
       }
     }
+    this._lockDepth++;
     try { return fn(); }
-    finally { closeSync(fd); try { unlinkSync(lockFile); } catch { /* already gone */ } }
+    finally {
+      this._lockDepth--;
+      closeSync(fd); try { unlinkSync(lockFile); } catch { /* already gone */ }
+    }
   }
 
   #supersededSet() {
@@ -316,6 +382,7 @@ export class MemoryStore {
     if (reaffirms.length) {
       copy.confidence = Math.max(copy.confidence ?? 1, ...reaffirms.map((r) => r.confidence ?? 0));
       copy.tags = [...new Set([...(copy.tags || []), ...reaffirms.flatMap((r) => r.tags || [])])];
+      copy.links = [...(copy.links || []), ...reaffirms.flatMap((r) => r.links || [])];
       copy.reaffirmations = reaffirms.length;
     }
     copy.namespace = copy.namespace || "default";
@@ -336,6 +403,10 @@ export class MemoryStore {
    * @returns {Claim} the stored claim (with derived status)
    */
   remember(input) {
+    if (this.file && this.lock && this._lockDepth === 0) {
+      return this.#withFileLock(() => this.remember(input));
+    }
+    this.#reloadIfChanged();
     if (!input || typeof input !== "object") throw new TypeError("remember: claim object required");
     const subject = String(input.subject ?? "").trim();
     const predicate = String(input.predicate ?? "").trim();
@@ -346,9 +417,10 @@ export class MemoryStore {
       throw new TypeError("remember: value is required");
     }
     assertJsonValue(input.value);
-    const confidence = input.confidence === undefined ? 1 : Number(input.confidence);
+    if (input.confidence !== undefined && typeof input.confidence !== "number") throw new TypeError("remember: confidence must be a number 0..1");
+    const confidence = input.confidence === undefined ? 1 : input.confidence;
     if (!(confidence >= 0 && confidence <= 1)) throw new TypeError("remember: confidence must be 0..1");
-    const namespace = String(input.namespace ?? this.defaultNamespace ?? "default").trim() || "default";
+    const namespace = normalize(String(input.namespace ?? this.defaultNamespace ?? "default")) || "default";
     if (namespace.length > 120) throw new TypeError("remember: namespace too long");
     const tags = cleanTags(input.tags);
     const links = cleanLinks(input.links);
@@ -371,8 +443,24 @@ export class MemoryStore {
       const eKey = `${existing.namespace || "default"}|${normalize(existing.subject)}|${normalize(existing.predicate)}`;
       if (eKey !== key) continue;
       if (this.#statusOf(existing) !== "active") continue;
-      if (!this.#isCurrentlyValid(existing, nowDate)) continue; // future/expired facts don't block or get killed
+      const existingFuture = existing.validFrom && new Date(existing.validFrom) > nowDate;
+      if (!this.#isCurrentlyValid(existing, nowDate) && !existingFuture) continue;
+      if (existingFuture && valueKey(existing.value) !== valueKey(input.value)) continue;
       if (valueKey(existing.value) === valueKey(input.value)) {
+        if (existingFuture && new Date(validFrom) <= nowDate && !input._forceNew) {
+          supersedes.push(existing.id); // present fact replaces its future twin
+          continue;
+        }
+        if (input._forceNew) continue;
+        // New links or a new validity end are real changes: supersede.
+        const newLinks = links.filter((l) => !(existing.links || []).some((e) => e.rel === l.rel && e.target === l.target));
+        if (newLinks.length || (validUntil && validUntil !== existing.validUntil)) {
+          return this.update(existing.id, {
+            links: [...(existing.links || []), ...newLinks],
+            validUntil: validUntil ?? existing.validUntil,
+            source: String(input.source ?? existing.source),
+          });
+        }
         // Identical active claim: record a reaffirmation when provenance
         // adds information, instead of silently discarding it.
         const newTags = tags.filter((t) => !(existing.tags || []).includes(t));
@@ -385,6 +473,9 @@ export class MemoryStore {
         return this.#withStatus(existing);
       }
       if (new Date(validFrom) <= nowDate) supersedes.push(existing.id);
+    }
+    for (const extra of input._supersedesExtra || []) {
+      if (!supersedes.includes(extra) && this.claims.has(extra)) supersedes.push(extra);
     }
 
     const claim = {
@@ -402,6 +493,17 @@ export class MemoryStore {
   /** Remember many claims; returns the stored claims in order. */
   rememberMany(inputs) {
     if (!Array.isArray(inputs)) throw new TypeError("rememberMany: array required");
+    // Validate everything before writing anything (no partial batches).
+    for (const input of inputs) {
+      if (!input || !String(input.subject ?? "").trim() || !String(input.predicate ?? "").trim() ||
+          input.value === undefined || input.value === null || input.value === "") {
+        throw new TypeError("rememberMany: every claim needs subject, predicate and value");
+      }
+      assertJsonValue(input.value);
+      if (input.confidence !== undefined && !(typeof input.confidence === "number" && input.confidence >= 0 && input.confidence <= 1)) {
+        throw new TypeError("rememberMany: confidence must be a number 0..1");
+      }
+    }
     return inputs.map((input) => this.remember(input));
   }
 
@@ -413,6 +515,7 @@ export class MemoryStore {
     const old = this.claims.get(id);
     if (!old) throw new Error(`update: unknown claim id ${id}`);
     const next = this.remember({
+      _supersedesExtra: [id],
       subject: patch.subject ?? old.subject,
       predicate: patch.predicate ?? old.predicate,
       value: patch.value !== undefined ? patch.value : old.value,
@@ -423,12 +526,6 @@ export class MemoryStore {
       links: patch.links ?? old.links,
       validFrom: patch.validFrom, validUntil: patch.validUntil ?? null,
     });
-    if (next.id === id) return next; // no-op patch deduped
-    if (!next.supersedes.includes(id)) {
-      // Patch changed subject/predicate/namespace: link explicitly via a
-      // superseding claim is not possible post-hoc, so record relation.
-      return { ...next, updatedFrom: id };
-    }
     return next;
   }
 
@@ -442,6 +539,9 @@ export class MemoryStore {
     const offset = clampInt(options.offset ?? 0, 0, 1_000_000, "offset");
     const asOf = options.asOf ? new Date(options.asOf) : new Date();
     if (Number.isNaN(asOf.getTime())) throw new TypeError("recall: asOf must be a valid date");
+    for (const f of ["since", "until"]) {
+      if (options[f] && Number.isNaN(new Date(options[f]).getTime())) throw new TypeError(`recall: ${f} must be a valid date`);
+    }
     const pool = [...this.claims.values()].filter((c) => {
       if (options.asOf) {
         // Bi-temporal: what was believed true at asOf (validity window +
@@ -457,17 +557,21 @@ export class MemoryStore {
         if (this.#statusOf(c) !== "active") return false;
         if (!options.includeExpired && !this.#isCurrentlyValid(c, asOf)) return false;
       }
-      if (options.namespace && (c.namespace || "default") !== options.namespace) return false;
+      if (options.namespace && normalize(c.namespace || "default") !== normalize(options.namespace)) return false;
       if (options.subject && normalize(c.subject) !== normalize(options.subject)) return false;
       if (options.predicate && normalize(c.predicate) !== normalize(options.predicate)) return false;
       if (options.source && normalize(c.source) !== normalize(options.source)) return false;
-      if (options.tag && !(c.tags || []).some((t) => normalize(t) === normalize(options.tag))) return false;
-      if (options.tagsAll && !options.tagsAll.every((t) => (c.tags || []).some((x) => normalize(x) === normalize(t)))) return false;
-      if (options.minConfidence !== undefined && (c.confidence ?? 1) < options.minConfidence) return false;
+      const effective = this.#withStatus(c); // reaffirmed tags/confidence count
+      if (options.tag && !(effective.tags || []).some((t) => normalize(t) === normalize(options.tag))) return false;
+      if (options.tagsAll && !options.tagsAll.every((t) => (effective.tags || []).some((x) => normalize(x) === normalize(t)))) return false;
+      if (options.minConfidence !== undefined && (effective.confidence ?? 1) < options.minConfidence) return false;
       if (options.since && new Date(c.createdAt) < new Date(options.since)) return false;
       if (options.until && new Date(c.createdAt) > new Date(options.until)) return false;
       return true;
     });
+    if (options.sort && !["relevance", "recency", "confidence"].includes(options.sort)) {
+      throw new TypeError(`recall: sort must be relevance|recency|confidence`);
+    }
     const rawQuery = String(query ?? "");
     const terms = [...new Set(tokenize(rawQuery).filter((t) => !STOPWORDS.has(t)))];
     const sorters = {
@@ -476,7 +580,7 @@ export class MemoryStore {
       relevance: (a, b) => b.score - a.score || b.claim.createdAt.localeCompare(a.claim.createdAt),
     };
     if (terms.length === 0) {
-      if (rawQuery.trim() && tokenize(rawQuery).length === 0) return []; // un-tokenizable query: no fake results
+      if (rawQuery.trim()) return []; // stopword-only/un-tokenizable query: no fake results
       return pool
         .map((claim) => ({ claim: this.#withStatus(claim), score: 0 }))
         .sort(sorters[options.sort] || sorters.recency)
@@ -539,9 +643,13 @@ export class MemoryStore {
    * the claim stops being recalled. Idempotent.
    */
   forget(id, options = {}) {
+    if (this.file && this.lock && this._lockDepth === 0) {
+      return this.#withFileLock(() => this.forget(id, options));
+    }
+    this.#reloadIfChanged();
     const claim = this.claims.get(id);
     if (!claim) throw new Error(`forget: unknown claim id ${id}`);
-    if (this.tombstones.has(id)) return this.tombstones.get(id);
+    if (this.tombstones.has(id)) return structuredClone(this.tombstones.get(id));
     const tombstone = {
       type: "tombstone",
       id: randomUUID(),
@@ -551,7 +659,7 @@ export class MemoryStore {
       createdAt: new Date().toISOString(),
     };
     this.#append(tombstone);
-    return tombstone;
+    return structuredClone(tombstone);
   }
 
   /** Explain a claim: provenance, status, supersession chain, tombstone. */
@@ -576,7 +684,7 @@ export class MemoryStore {
       status: this.#statusOf(claim),
       chain, // ancestors this claim replaced, newest first
       supersededBy,
-      tombstone: this.tombstones.get(id) || null,
+      tombstone: this.tombstones.get(id) ? structuredClone(this.tombstones.get(id)) : null,
       reaffirmations: structuredClone(this.reaffirmations.get(id) || []),
     };
   }
@@ -588,7 +696,7 @@ export class MemoryStore {
     return [...this.claims.values()]
       .map((c) => this.#withStatus(c))
       .filter((c) => !options.status || c.status === options.status)
-      .filter((c) => !options.namespace || c.namespace === options.namespace)
+      .filter((c) => !options.namespace || normalize(c.namespace) === normalize(options.namespace))
       .filter((c) => !options.subject || normalize(c.subject) === normalize(options.subject))
       .filter((c) => !options.tag || (c.tags || []).some((t) => normalize(t) === normalize(options.tag)))
       .filter((c) => !options.validAt || this.#isCurrentlyValid(c, new Date(options.validAt)))
@@ -704,10 +812,23 @@ export class MemoryStore {
     const brokenSupersedes = [...this.claims.values()]
       .flatMap((c) => c.supersedes || []).filter((id) => !this.claims.has(id)).length;
     const brokenLinks = [...this.claims.values()]
-      .flatMap((c) => c.links || []).filter((l) => !this.claims.has(l.target)).length;
+      .flatMap((c) => (Array.isArray(c.links) ? c.links : []))
+      .filter((l) => l && typeof l === "object" && !this.claims.has(l.target)).length;
+    let supersessionCycle = false;
+    for (const c of this.claims.values()) {
+      const seen = new Set(); const queue = [...(c.supersedes || [])];
+      while (queue.length) {
+        const id = queue.shift();
+        if (id === c.id) { supersessionCycle = true; break; }
+        if (seen.has(id)) continue; seen.add(id);
+        const prev = this.claims.get(id);
+        if (prev) queue.push(...(prev.supersedes || []));
+      }
+      if (supersessionCycle) break;
+    }
     return {
-      ok: integrity.ok && orphanTombstones === 0 && brokenSupersedes === 0,
-      integrity, orphanTombstones, brokenSupersedes, brokenLinks,
+      ok: integrity.ok && orphanTombstones === 0 && brokenSupersedes === 0 && !supersessionCycle,
+      integrity, orphanTombstones, brokenSupersedes, brokenLinks, supersessionCycle,
       conflicts: this.conflicts().length,
       stats: this.stats(),
     };
@@ -715,12 +836,18 @@ export class MemoryStore {
 
   /** Rewrite the backing file without duplicate/invalid lines. Returns counts. */
   compact() {
-    const before = this.events.length;
-    if (this.file) {
-      const write = () => writeFileSync(this.file, this.exportJSONL(), { mode: 0o600 });
-      if (this.lock) this.#withFileLock(write); else write();
-    }
-    return { events: before, compacted: Boolean(this.file) };
+    if (!this.file) return { events: this.events.length, compacted: false };
+    const run = () => {
+      this.#reloadIfChanged(); // never drop another writer's events
+      const tmp = this.file + ".compact-" + process.pid;
+      writeFileSync(tmp, this.exportJSONL(), { mode: 0o600 });
+      renameSync(tmp, this.file); // atomic: crash keeps old or new, never half
+      try { chmodSync(this.file, 0o600); } catch { /* best effort */ }
+      this._needsNewline = false;
+      try { this._fileSize = statSync(this.file).size; } catch { /* ignore */ }
+      return { events: this.events.length, compacted: true };
+    };
+    return this.lock ? this.#withFileLock(run) : run();
   }
 
   /** Copy the memory file (or export) to a backup path. */
@@ -732,6 +859,9 @@ export class MemoryStore {
 
   /** Forget many claims at once, each with its own auditable tombstone. */
   forgetMany(ids, options = {}) {
+    for (const id of ids) {
+      if (!this.claims.has(id)) throw new Error(`forgetMany: unknown claim id ${id} (nothing forgotten)`);
+    }
     return ids.map((id) => this.forget(id, options));
   }
 
@@ -823,7 +953,15 @@ export class MemoryStore {
       if ((event.type === "tombstone" || event.type === "reaffirm") && !this.claims.has(event.target)) {
         skipped++; continue; // never pre-suppress unknown claims
       }
-      if (this.#append(event, { preserveHash: true })) imported++; else skipped++;
+      const tail = this.events[this.events.length - 1];
+      const hashStillValid = !event.hash || hashEvent(event) === event.hash;
+      const continuesChain = hashStillValid &&
+        (!event.hash || !tail || event.prevHash === (tail.hash || null));
+      if (!continuesChain) {
+        event = { ...event, originHash: event.hash };
+        delete event.hash; delete event.prevHash;
+      }
+      if (this.#append(event, { preserveHash: continuesChain })) imported++; else skipped++;
     }
     return { imported, skipped };
   }
@@ -849,13 +987,18 @@ export class MemoryStore {
   importMarkdown(text, options = {}) {
     let imported = 0;
     const subject = options.subject || "note";
+    let inFence = false;
     for (const rawLine of String(text).split("\n")) {
-      const line = rawLine.trim().replace(/^[-*+]\s+/, "").replace(/^#+\s+/, "");
+      if (/^```/.test(rawLine.trim())) { inFence = !inFence; continue; }
+      if (inFence) continue; // code is not a fact
+      if (/^#{1,6}\s/.test(rawLine.trim())) continue; // headings structure the note, they are not facts
+      const line = rawLine.trim().replace(/^[-*+]\s+/, "");
       if (!line || line.length < 3) continue;
+      const before = this.claims.size;
       const m = line.match(/^(.{1,80}?)\s+([\p{L}][\p{L}\p{N} -]{1,40}?):\s+(.+)$/u);
       if (m) this.remember({ subject: m[1].trim(), predicate: m[2].trim(), value: m[3].trim(), source: options.source || "markdown-import", namespace: options.namespace, tags: options.tags });
       else this.remember({ subject, predicate: "note", value: line, source: options.source || "markdown-import", namespace: options.namespace, tags: options.tags });
-      imported++;
+      if (this.claims.size > before) imported++; // deduped lines don't count
     }
     return { imported };
   }
@@ -882,7 +1025,11 @@ export class MemoryStore {
 
   /** CSV export (claims only, RFC-4180 quoting). */
   exportCSV(options = {}) {
-    const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+    const esc = (v) => {
+      let text = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; // spreadsheet formula injection
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
     const rows = [["id","namespace","subject","predicate","value","source","confidence","status","validFrom","validUntil","tags"]];
     for (const c of this.list({ status: options.status, namespace: options.namespace })) {
       rows.push([c.id, c.namespace, c.subject, c.predicate,
@@ -912,8 +1059,13 @@ export class MemoryStore {
   }
 
   importEncrypted(text, passphrase) {
-    const box = JSON.parse(String(text));
-    if (box.format !== "memviva-encrypted") throw new TypeError("importEncrypted: not a MemViva encrypted backup");
+    if (!passphrase || String(passphrase).length < 8) throw new TypeError("importEncrypted: passphrase needs 8+ chars");
+    let box;
+    try { box = JSON.parse(String(text)); } catch { throw new TypeError("importEncrypted: not a MemViva encrypted backup"); }
+    if (!box || box.format !== "memviva-encrypted" ||
+        ![box.salt, box.iv, box.tag, box.data].every((f) => typeof f === "string" && f)) {
+      throw new TypeError("importEncrypted: not a MemViva encrypted backup");
+    }
     const key = scryptSync(String(passphrase), Buffer.from(box.salt, "base64"), 32);
     const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(box.iv, "base64"));
     decipher.setAuthTag(Buffer.from(box.tag, "base64"));
@@ -988,6 +1140,10 @@ export class MemoryStore {
   // ------------------------------------------------------------------
 
   #record(kind, data, id) {
+    if (this.file && this.lock && this._lockDepth === 0) {
+      return this.#withFileLock(() => this.#record(kind, data, id));
+    }
+    this.#reloadIfChanged();
     const now = new Date().toISOString();
     const existing = id ? this.records.get(kind).get(id) : null;
     const event = {
@@ -1024,8 +1180,9 @@ export class MemoryStore {
     return this.#record("goal", {
       title: String(input.title), description: input.description || "",
       status: input.status || "active", deadline: input.deadline || null,
-      namespace: input.namespace || this.defaultNamespace, progress: input.progress ?? 0,
-    });
+      namespace: input.namespace || this.defaultNamespace,
+      progress: Math.min(100, Math.max(0, Number(input.progress ?? 0) || 0)),
+    }, input.id);
   }
   listGoals(options = {}) {
     return this.#listRecords("goal", (g) =>
@@ -1036,6 +1193,7 @@ export class MemoryStore {
     const goal = this.#listRecords("goal").find((g) => g.id === id);
     if (!goal) throw new Error(`updateGoal: unknown goal id ${id}`);
     const { id: _id, createdAt, updatedAt, ...data } = { ...goal, ...patch };
+    if (data.progress !== undefined) data.progress = Math.min(100, Math.max(0, Number(data.progress) || 0));
     return this.#record("goal", data, id);
   }
   completeGoal(id) { return this.updateGoal(id, { status: "completed", progress: 100 }); }
@@ -1046,7 +1204,7 @@ export class MemoryStore {
       title: String(input.title), status: input.status || "open",
       goalId: input.goalId || null, due: input.due || null,
       priority: input.priority || "normal", namespace: input.namespace || this.defaultNamespace,
-    });
+    }, input.id);
   }
   listTasks(options = {}) {
     return this.#listRecords("task", (t) =>
@@ -1064,7 +1222,7 @@ export class MemoryStore {
 
   /** Skill registry: reusable instructions the agent carries between models. */
   registerSkill(input = {}) {
-    if (!input.name || !input.instructions) throw new TypeError("registerSkill: name and instructions are required");
+    if (!String(input.name ?? "").trim() || !String(input.instructions ?? "").trim()) throw new TypeError("registerSkill: name and instructions are required");
     const existing = this.getSkill(input.name);
     return this.#record("skill", {
       name: String(input.name), description: input.description || "",
@@ -1080,11 +1238,14 @@ export class MemoryStore {
   /** Routines: schedule definitions ("daily 09:00", "weekly mon 09:00", "every 2h"). */
   addRoutine(input = {}) {
     if (!input.name || !input.schedule) throw new TypeError("addRoutine: name and schedule are required");
+    if (!/^(daily \d{2}:\d{2}|weekly (sun|mon|tue|wed|thu|fri|sat) \d{2}:\d{2}|every [1-9]\d*h)$/i.test(String(input.schedule).trim())) {
+      throw new TypeError('addRoutine: schedule must be "daily HH:MM", "weekly mon HH:MM" or "every Nh"');
+    }
     return this.#record("routine", {
       name: String(input.name), schedule: String(input.schedule),
       action: input.action || "", enabled: input.enabled !== false,
       namespace: input.namespace || this.defaultNamespace,
-    });
+    }, input.id);
   }
   listRoutines() { return this.#listRecords("routine"); }
   dueRoutines(now = new Date()) {
@@ -1103,7 +1264,7 @@ export class MemoryStore {
 
   /** Policies: what the agent may do without asking. Default is "ask". */
   setPolicy(input = {}) {
-    if (!input.action || !["allow", "deny", "ask"].includes(input.decision)) {
+    if (!String(input.action ?? "").trim() || !["allow", "deny", "ask"].includes(input.decision)) {
       throw new TypeError('setPolicy: action and decision ("allow"|"deny"|"ask") are required');
     }
     const existing = this.listPolicies().find((p) => normalize(p.action) === normalize(input.action));
@@ -1116,7 +1277,13 @@ export class MemoryStore {
     const exact = this.listPolicies().find((p) => normalize(p.action) === normalize(action));
     if (exact) return { action, decision: exact.decision, source: "policy" };
     const prefix = this.listPolicies()
-      .filter((p) => normalize(action).startsWith(normalize(p.action)))
+      .filter((p) => {
+        const wanted = normalize(p.action); const asked = normalize(action);
+        // Prefix only on a word boundary: "publish" must not allow
+        // "publish-delete-all".
+        return wanted && asked.startsWith(wanted) &&
+          (asked.length === wanted.length || /[\s:/.]/.test(asked[wanted.length]));
+      })
       .sort((a, b) => b.action.length - a.action.length)[0];
     if (prefix) return { action, decision: prefix.decision, source: `policy:${prefix.action}` };
     return { action, decision: "ask", source: "default" };
@@ -1124,6 +1291,7 @@ export class MemoryStore {
 
   /** Append-only audit log for agent actions. */
   logAudit(action, details = {}) {
+    assertJsonValue(details);
     return this.#record("audit", { action: String(action), details });
   }
   auditLog(options = {}) {
@@ -1157,12 +1325,13 @@ export class MemoryStore {
     const pack = JSON.parse(String(text));
     if (pack.format !== "memviva-identity") throw new TypeError("importIdentity: not a MemViva identity pack");
     let imported = 0;
-    if (pack.profile && Object.keys(pack.profile).length) { this.setProfile(pack.profile); imported++; }
-    for (const g of pack.goals || []) { this.addGoal(g); imported++; }
-    for (const t of pack.tasks || []) { this.addTask(t); imported++; }
-    for (const s of pack.skills || []) { this.registerSkill(s); imported++; }
-    for (const r of pack.routines || []) { this.addRoutine(r); imported++; }
-    for (const p of pack.policies || []) { this.setPolicy(p); imported++; }
+    const clean = ({ createdAt, updatedAt, ...rest }) => rest;
+    if (pack.profile && Object.keys(pack.profile).length) { this.setProfile(clean(pack.profile)); imported++; }
+    for (const g of pack.goals || []) { this.addGoal(clean(g)); imported++; }
+    for (const t of pack.tasks || []) { this.addTask(clean(t)); imported++; }
+    for (const s of pack.skills || []) { this.registerSkill(clean(s)); imported++; }
+    for (const r of pack.routines || []) { this.addRoutine(clean(r)); imported++; }
+    for (const p of pack.policies || []) { this.setPolicy(clean(p)); imported++; }
     return { imported };
   }
 
@@ -1184,12 +1353,15 @@ export class MemoryStore {
     lines.push("", this.buildContext(query || "identity preferences goals", {
       tokenBudget: options.tokenBudget ?? 800, recent: options.recent ?? 5, namespace: options.namespace,
     }));
-    return lines.join("\n");
+    const budgetChars = (options.tokenBudget ?? 800) * 4;
+    const out = lines.join("\n");
+    return out.length > budgetChars ? out.slice(0, budgetChars) + "\n[truncated to token budget]" : out;
   }
 
   /** Record a session/episode summary as a claim other claims can link to. */
   episode(summary, options = {}) {
     return this.remember({
+      _forceNew: true, // each session is its own episode, even with same summary
       subject: options.subject || "session",
       predicate: "episode",
       value: String(summary),
@@ -1226,7 +1398,11 @@ export class MemoryStore {
     const data = await res.json();
     const content = data.choices?.[0]?.message?.content || "[]";
     const match = content.match(/\[[\s\S]*\]/);
-    const facts = JSON.parse(match ? match[0] : "[]");
+    if (!match) throw new Error("extract: LLM did not return a JSON array of facts");
+    let facts;
+    try { facts = JSON.parse(match[0]); }
+    catch { throw new Error("extract: LLM did not return a JSON array of facts"); }
+    if (!Array.isArray(facts)) throw new Error("extract: LLM did not return a JSON array of facts");
     const stored = [];
     for (const fact of facts) {
       try {
@@ -1234,7 +1410,7 @@ export class MemoryStore {
           ...fact,
           source: options.source || "llm-extract",
           namespace: options.namespace,
-          tags: [...(fact.tags || []), "extracted"],
+          tags: [...(Array.isArray(fact.tags) ? fact.tags.filter((t) => typeof t === "string") : []), "extracted"],
         }));
       } catch { /* skip malformed fact */ }
     }

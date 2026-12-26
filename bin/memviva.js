@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // MemViva CLI — remember / recall / list / forget / explain / export / import / demo / serve-mcp
 import { readFileSync, writeFileSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { MemoryStore } from "../src/index.js";
 import { serveMcp } from "../src/mcp.js";
 import { VERSION } from "../src/version.js";
@@ -114,8 +115,11 @@ async function main() {
   const argv = process.argv.slice(2);
   const pre = [];
   while (argv.length && argv[0].startsWith("--") && argv[0] !== "--help" && argv[0] !== "--version") {
-    pre.push(argv.shift());
-    if (!pre[pre.length - 1].includes("=") && argv.length && !argv[0].startsWith("--")) pre.push(argv.shift());
+    const flag = argv.shift();
+    pre.push(flag);
+    const key = flag.slice(2).split("=")[0];
+    // Boolean flags never consume the next word (it is the command).
+    if (!BOOLEAN_FLAGS.has(key) && !flag.includes("=") && argv.length && !argv[0].startsWith("--")) pre.push(argv.shift());
   }
   const [command, ...rest0] = argv;
   const rest = [...rest0, ...pre];
@@ -194,11 +198,15 @@ async function main() {
     }
     case "export": {
       const format = flags.format || "jsonl";
+      if (!["jsonl", "md", "csv", "json"].includes(format)) throw new Error(`export: unknown format "${format}" (jsonl|md|csv|json)`);
       const data = format === "md" ? mem.exportMarkdown({ namespace: flags.namespace })
         : format === "csv" ? mem.exportCSV({ namespace: flags.namespace })
         : format === "json" ? mem.exportJSON()
         : mem.exportJSONL();
       if (positional[0]) {
+        if (resolvePath(positional[0]) === resolvePath(file)) {
+          throw new Error("export: refusing to overwrite the memory file itself");
+        }
         writeFileSync(positional[0], data);
         if (format === "jsonl") {
           const st = mem.stats();
@@ -213,6 +221,7 @@ async function main() {
         ? readFileSync(0, "utf8")
         : readFileSync(positional[0], "utf8");
       const format = flags.format || (positional[0]?.endsWith(".md") ? "md" : positional[0]?.endsWith(".json") ? "json" : "jsonl");
+      if (!["jsonl", "json", "md"].includes(format)) throw new Error(`import: unknown format "${format}" (jsonl|json|md)`);
       const result = format === "md" ? mem.importMarkdown(text, { namespace: flags.namespace, subject: flags.subject })
         : format === "json" ? mem.importJSON(text)
         : mem.importJSONL(text);
@@ -224,6 +233,7 @@ async function main() {
       print(events, flags.json, events.map((e) => e.type === "tombstone"
         ? `${e.createdAt} forget ${e.target} (${e.reason || "-"})`
         : e.type === "reaffirm" ? `${e.createdAt} reaffirm ${e.target} by ${e.source}`
+        : e.type === "record" ? `${e.updatedAt || e.createdAt} ${e.kind} ${e.data?.title || e.data?.name || e.data?.action || e.id}`
         : `${e.createdAt} ${e.subject} ${e.predicate}: ${typeof e.value === "string" ? e.value : JSON.stringify(e.value)}`).join("\n") || "(empty)");
       break;
     }
@@ -279,6 +289,7 @@ async function main() {
     case "backup": {
       if (!positional[0]) throw new Error("backup: path required");
       if (flags.encrypt) {
+        if (resolvePath(positional[0]) === resolvePath(file)) throw new Error("backup: refusing to overwrite the memory file itself");
         writeFileSync(positional[0], mem.exportEncrypted(process.env.MEMVIVA_PASSPHRASE), { mode: 0o600 });
         console.error(`encrypted backup written to ${positional[0]}`);
       } else {
@@ -357,7 +368,7 @@ async function main() {
     }
     case "skill": {
       if (positional[0] === "add") { const sk = mem.registerSkill({ name: flags.name || positional[1], description: flags.description, instructions: flags.instructions || positional.slice(2).join(" "), trigger: flags.trigger }); print(sk, flags.json, `skill ${sk.name} v${sk.version}`); }
-      else if (positional[0] === "get") { const sk = mem.getSkill(positional[1]); print(sk, flags.json, sk ? `${sk.name} v${sk.version}\n${sk.instructions}` : "(not found)"); }
+      else if (positional[0] === "get") { const sk = mem.getSkill(positional[1]); if (!sk) { console.error(`skill not found: ${positional[1]}`); process.exitCode = 1; } else print(sk, flags.json, `${sk.name} v${sk.version}\n${sk.instructions}`); }
       else { const skills = mem.listSkills(); print(skills, flags.json, skills.length ? skills.map((x) => `${x.name} v${x.version} — ${x.description || x.trigger}`).join("\n") : "(no skills)"); }
       break;
     }

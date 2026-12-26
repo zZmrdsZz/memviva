@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.1 — 2026-12-26
+
+Bug-fix release from a full audit (64 tests, was 45). No new features.
+
+- Multi-process race: the file lock now covers reload + decision + write;
+  8 parallel writers on one fact leave exactly one active claim and a
+  valid hash chain. Stale locks (dead holder) are stolen after 10s.
+- Torn final JSONL line is truncated on next append instead of eating the
+  new claim or becoming a corrupt middle line.
+- `compact()` reloads first (never drops another writer's events), writes
+  atomically via temp + rename, reapplies 0600.
+- Merge/import can no longer roll records back (last-writer-wins by
+  `updatedAt`) or rewrite audit entries (immutable by id). Re-chaining on
+  import keeps `verify()` green, including legacy hashed events.
+- Policies: empty action rejected; prefix match needs a word boundary
+  (`publish` no longer allows `publish-delete-all`).
+- Strict import validation (links, source, dates, record fields, reaffirm
+  confidence/tags, self-supersession); `doctor()` detects supersession
+  cycles and no longer crashes on malformed links.
+- Identity import is idempotent; progress clamped 0-100; routine schedule
+  validated; audit details must be JSON; skill name must be non-empty.
+- `update()` supersedes even when subject/predicate/namespace changes;
+  namespace matching is case-insensitive; re-remembering with new links or
+  validity applies the change; future twin superseded by present fact.
+- Recall: stopword-only queries return nothing, invalid since/until throw,
+  reaffirmed tags/confidence count in filters, single CJK chars tokenize.
+- Bulk ops validate before writing (no partial batches); episodes never
+  dedupe; `forget()` returns a copy; CSV formula injection neutralized;
+  Markdown import skips code fences and counts honestly; `bootContext`
+  respects the token budget; `extract` rejects non-JSON LLM output and
+  string tags; confidence must be a number.
+- CLI: refuses to export/backup over the memory file itself, boolean flags
+  no longer swallow the command, timeline prints records, unknown export
+  format and missing skill exit non-zero.
+- MCP: unknown arguments rejected, client-chosen claim id stripped,
+  goal/task update no longer stores `action` in the record, policy check
+  requires `policyAction`.
+
 ## 0.3.0 — 2026-12-26
 
 **Beyond memory: the identity layer.** MemViva now carries everything
