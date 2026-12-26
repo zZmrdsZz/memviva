@@ -4,6 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/memviva.svg)](https://www.npmjs.com/package/memviva)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-memviva.vercel.app-00c2ff.svg)](https://memviva.vercel.app)
+[![CI](https://github.com/zZmrdsZz/memviva/actions/workflows/test.yml/badge.svg)](https://github.com/zZmrdsZz/memviva/actions/workflows/test.yml)
 
 **Modelos são intercambiáveis. Memória é identidade.**
 
