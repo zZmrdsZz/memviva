@@ -1,4 +1,4 @@
-// MemViva v0.1 — open, portable, local-first memory for AI agents.
+// MemViva — open, portable, local-first memory for AI agents.
 // Zero runtime dependencies. Plain JSONL on disk, auditable by design.
 //
 // Core idea: memory is a log of *claims*, not a blob of text. Every claim
@@ -264,13 +264,31 @@ export class MemoryStore {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
+  /**
+   * Memory overview: counts by status, tombstones, claims per subject
+   * and per tag (most frequent first), and the oldest/newest claim
+   * timestamps (null when empty). Additive: the original four counts
+   * keep their names and meaning.
+   */
   stats() {
-    const all = this.list();
+    const all = this.list(); // sorted by createdAt, oldest first
+    const countBy = (values) => {
+      const counts = new Map();
+      for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
+      return Object.fromEntries(
+        [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+      );
+    };
     return {
       total: all.length,
       active: all.filter((c) => c.status === "active").length,
       superseded: all.filter((c) => c.status === "superseded").length,
       forgotten: all.filter((c) => c.status === "forgotten").length,
+      tombstones: this.tombstones.size,
+      subjects: countBy(all.map((c) => c.subject)),
+      tags: countBy(all.flatMap((c) => c.tags || [])),
+      oldest: all.length ? all[0].createdAt : null,
+      newest: all.length ? all[all.length - 1].createdAt : null,
     };
   }
 
@@ -328,4 +346,5 @@ export class MemoryStore {
   }
 }
 
+export { VERSION } from "./version.js";
 export default MemoryStore;

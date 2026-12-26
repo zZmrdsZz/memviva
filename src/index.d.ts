@@ -53,12 +53,23 @@ export declare class MemoryStore {
   forget(id: string, options?: { reason?: string; source?: string }): Tombstone;
   explain(id: string): ExplainResult;
   list(options?: { status?: ClaimStatus }): Claim[];
-  stats(): { total: number; active: number; superseded: number; forgotten: number };
+  stats(): {
+    total: number;
+    active: number;
+    superseded: number;
+    forgotten: number;
+    tombstones: number;
+    subjects: Record<string, number>;
+    tags: Record<string, number>;
+    oldest: string | null;
+    newest: string | null;
+  };
   exportJSONL(): string;
   importJSONL(text: string): { imported: number; skipped: number };
   buildContext(query: string, options?: { tokenBudget?: number; limit?: number }): string;
 }
 
+export declare const VERSION: string;
 export declare function normalize(text: unknown): string;
 export declare function tokenize(text: unknown): string[];
 export default MemoryStore;

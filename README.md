@@ -12,13 +12,13 @@ It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.1.2 — early.** This is a working foundation, not a finished
+> **Status: v0.1.3 — early.** This is a working foundation, not a finished
 > platform. Read the [honest limitations](#honest-limitations) before you
 > build on it.
 
 [Português (Brasil)](README.pt-BR.md) · [Protocol](docs/PROTOCOL.md) ·
-[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) ·
-[Security](SECURITY.md)
+[Roadmap](ROADMAP.md) · [Contributing](https://github.com/zZmrdsZz/memviva/blob/main/CONTRIBUTING.md) ·
+[Security](https://github.com/zZmrdsZz/memviva/blob/main/SECURITY.md)
 
 **Live demo:** https://memviva.vercel.app
 
@@ -170,7 +170,7 @@ MemViva can serve its memory to any MCP-capable agent over stdio
 memviva serve-mcp --file ./memory.jsonl
 ```
 
-It exposes four tools: `remember`, `recall`, `forget`, and `explain`.
+It exposes five tools: `remember`, `recall`, `forget`, `explain`, and `stats`.
 A ready-to-adapt client configuration lives in
 [`examples/mcp-config.json`](examples/mcp-config.json).
 
@@ -199,7 +199,7 @@ v0.1 is deliberately small. In particular:
 - **No sync.** The JSONL file is local. Copying it between machines is
   your job (git works well).
 - **No encryption.** The file is plain text. Anyone who can read the
-  file can read the memory. See [`SECURITY.md`](SECURITY.md).
+  file can read the memory. See [`SECURITY.md`](https://github.com/zZmrdsZz/memviva/blob/main/SECURITY.md).
 - **Single-writer.** One process should write to a given file at a time.
   Concurrent writers can interleave or lose updates.
 - **Not a vector database**, and not a replacement for systems like

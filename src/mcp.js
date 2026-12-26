@@ -3,6 +3,7 @@
 //   { "command": "node", "args": ["bin/memviva.js", "serve-mcp", "--file", "./memviva.jsonl"] }
 
 import { createInterface } from "node:readline";
+import { VERSION } from "./version.js";
 
 export const MCP_TOOLS = [
   {
@@ -22,6 +23,7 @@ export const MCP_TOOLS = [
       },
       required: ["subject", "predicate", "value"],
     },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: "recall",
@@ -36,6 +38,7 @@ export const MCP_TOOLS = [
       },
       required: ["query"],
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "forget",
@@ -45,6 +48,7 @@ export const MCP_TOOLS = [
       properties: { id: { type: "string" }, reason: { type: "string" }, source: { type: "string" } },
       required: ["id"],
     },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "explain",
@@ -54,6 +58,13 @@ export const MCP_TOOLS = [
       properties: { id: { type: "string" } },
       required: ["id"],
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "stats",
+    description: "Overview of the memory: claim counts by status (active/superseded/forgotten), tombstone count, claims per subject and per tag, and oldest/newest claim timestamps. Use to see what is remembered before recalling, or to audit memory growth.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
@@ -63,6 +74,7 @@ function callTool(store, name, args = {}) {
     case "recall": return store.recall(args.query ?? "", { limit: args.limit, subject: args.subject, tag: args.tag });
     case "forget": return store.forget(args.id, { reason: args.reason, source: args.source });
     case "explain": return store.explain(args.id);
+    case "stats": return store.stats();
     default: throw new Error(`unknown tool: ${name}`);
   }
 }
@@ -78,7 +90,7 @@ export function handleMcpMessage(store, msg) {
         return reply({
           protocolVersion: params?.protocolVersion || "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "memviva", version: "0.1.0" },
+          serverInfo: { name: "memviva", version: VERSION },
         });
       case "notifications/initialized":
       case "notifications/cancelled":
@@ -89,7 +101,11 @@ export function handleMcpMessage(store, msg) {
         return reply({ tools: MCP_TOOLS });
       case "tools/call": {
         const result = callTool(store, params?.name, params?.arguments || {});
-        return reply({ content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: false });
+        return reply({
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          structuredContent: Array.isArray(result) ? { results: result } : result,
+          isError: false,
+        });
       }
       default:
         return id === undefined ? null : fail(-32601, `method not found: ${method}`);

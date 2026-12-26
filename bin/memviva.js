@@ -3,8 +3,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { MemoryStore } from "../src/index.js";
 import { serveMcp } from "../src/mcp.js";
+import { VERSION } from "../src/version.js";
 
-const HELP = `MemViva v0.1 — open, portable, local-first memory for AI agents
+const HELP = `MemViva v${VERSION} — open, portable, local-first memory for AI agents
 
 Usage: memviva <command> [options]
 
@@ -14,14 +15,16 @@ Commands:
   list [--status active|superseded|forgotten]
   forget <claim-id> [--reason R] [--source SRC]
   explain <claim-id>
+  stats                      counts by status/subject/tag, oldest/newest
   export [path]              write JSONL to path or stdout
   import <path|->            import JSONL from file or stdin
   demo                       run a self-contained in-memory demo
-  serve-mcp                  serve MCP tools over stdio (remember/recall/forget/explain)
+  serve-mcp                  serve MCP tools over stdio (remember/recall/forget/explain/stats)
 
 Options:
   --file PATH   memory JSONL file (default: $MEMVIVA_FILE or ./memviva.jsonl)
   --json        machine-readable JSON output
+  --version     print version and exit
   --help        this help
 
 Models are interchangeable. Memory is identity. Keep yours in a file you own.`;
@@ -32,7 +35,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
-      if (key === "json" || key === "help") flags[key] = true;
+      if (key === "json" || key === "help" || key === "version") flags[key] = true;
       else flags[key] = argv[++i];
     } else positional.push(arg);
   }
@@ -70,6 +73,10 @@ function demo() {
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const { flags, positional } = parseArgs(rest);
+  if (command === "--version" || command === "-v" || flags.version) {
+    console.log(VERSION);
+    return;
+  }
   if (!command || command === "--help" || command === "help" || flags.help) {
     console.log(HELP);
     return;
@@ -122,10 +129,26 @@ async function main() {
       print(ex, flags.json, human);
       break;
     }
+    case "stats": {
+      const s = mem.stats();
+      const top = (obj) => Object.entries(obj).map(([k, n]) => `${k}=${n}`).join(", ") || "-";
+      print(s, flags.json, [
+        `claims: ${s.total} (active=${s.active} superseded=${s.superseded} forgotten=${s.forgotten}) tombstones=${s.tombstones}`,
+        `subjects: ${top(s.subjects)}`,
+        `tags: ${top(s.tags)}`,
+        `oldest: ${s.oldest || "-"}  newest: ${s.newest || "-"}`,
+      ].join("\n"));
+      break;
+    }
     case "export": {
       const jsonl = mem.exportJSONL();
-      if (positional[0]) { writeFileSync(positional[0], jsonl); console.error(`exported ${mem.stats().total} claims to ${positional[0]}`); }
-      else process.stdout.write(jsonl);
+      if (positional[0]) {
+        writeFileSync(positional[0], jsonl);
+        const s = mem.stats();
+        const events = s.total + s.tombstones;
+        if (flags.json) console.error(JSON.stringify({ exported: events, claims: s.total, tombstones: s.tombstones, path: positional[0] }));
+        else console.error(`exported ${events} events (${s.total} claims + ${s.tombstones} tombstones) to ${positional[0]}`);
+      } else process.stdout.write(jsonl);
       break;
     }
     case "import": {

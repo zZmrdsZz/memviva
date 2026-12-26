@@ -100,7 +100,11 @@ test("JSONL file persistence across instances", () => {
   const claim = first.remember({ subject: "Ana", predicate: "lives in", value: "Recife", source: "chat" });
   first.forget(claim.id, { reason: "test" });
   const second = new MemoryStore({ file });
-  assert.deepEqual(second.stats(), { total: 1, active: 0, superseded: 0, forgotten: 1 });
+  const s2 = second.stats();
+  assert.deepEqual(
+    { total: s2.total, active: s2.active, superseded: s2.superseded, forgotten: s2.forgotten, tombstones: s2.tombstones },
+    { total: 1, active: 0, superseded: 0, forgotten: 1, tombstones: 1 },
+  );
   second.remember({ subject: "Ana", predicate: "lives in", value: "Fortaleza", source: "chat" });
   const third = new MemoryStore({ file });
   assert.equal(third.recall("Ana lives")[0].claim.value, "Fortaleza");
