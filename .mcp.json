@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "memviva": {
+      "command": "npx",
+      "args": ["-y", "memviva", "serve-mcp"]
+    }
+  }
+}
