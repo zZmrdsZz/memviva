@@ -195,7 +195,9 @@ or `$MEMVIVA_FILE` when set.
 ## 9. MCP surface
 
 `memviva serve-mcp` serves the store over stdio using JSON-RPC (the
-Model Context Protocol). v0.1 exposes four tools:
+Model Context Protocol). v0.2 exposes twelve tools (`remember`, `remember_many`, `update`,
+`recall`, `forget`, `explain`, `stats`, `list`, `timeline`, `related`,
+`context`, `verify`). The original four:
 
 | Tool | Purpose |
 | --- | --- |

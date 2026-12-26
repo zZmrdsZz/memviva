@@ -8,7 +8,7 @@ This roadmap is direction, not a promise. Items move when the design is
 right, not when a date arrives. Nothing here should be read as
 available until it ships in a release and is documented as such.
 
-## v0.1 — Foundation (current)
+## v0.1 — Foundation (shipped)
 
 The smallest thing that proves the thesis end to end:
 
@@ -29,23 +29,24 @@ The smallest thing that proves the thesis end to end:
 Published on npm as `memviva` (`npm install memviva`), listed in the
 official MCP Registry as `io.github.zZmrdsZz/memviva`.
 
-Known v0.1 limitations (by design, stated plainly): no embeddings, no
-sync, no encryption, single-writer JSONL.
+## v0.2 — Hardening + features (shipped 2026-12-26)
 
-## Next — hardening the foundation
+- [x] Hash-chain integrity (`verify`/`doctor`), lockfile + fsync,
+      strict schema validation, status-semantics fixes.
+- [x] Namespaces/scopes, links + `related`, reaffirmations, episodes.
+- [x] Hybrid lexical recall (stemming PT/EN, fuzzy, boosts, decay),
+      bi-temporal `asOf` queries, rich filters.
+- [x] Hygiene: `conflicts`, `review`, `compact`, bulk forget.
+- [x] Portability: Markdown/CSV/JSON export, Markdown import, `merge`.
+- [x] Encrypted backups (AES-256-GCM), optional LLM extraction with
+      the user's own endpoint, coding-agent hooks, `init`.
+- [x] MCP 5 -> 12 tools; CLI grew to match.
 
-Focus: make v0.1 trustworthy before making it bigger.
+## Next
 
-- [x] Published to npm (`npm install memviva`).
-- More tests around edge cases: long supersession chains, validity
-  windows, malformed import lines, token-budget packing, CLI flags.
-- Clearer errors: invalid claims, unknown ids, and unreadable files
-  should fail loudly with actionable messages.
-- Ranking quality within lexical limits: better tokenization
-  (including Portuguese text), tag/subject boosts, recency and
-  confidence weighting tuned against example corpora.
-- Documentation: more examples, an MCP client walkthrough, and keeping
-  the English and Portuguese READMEs in sync.
+- Ranking quality tuned against example corpora; eval harness with
+  honest published numbers.
+- More examples and an MCP client walkthrough; keep EN/PT READMEs in sync.
 
 ## Later — candidates, in rough order of value
 

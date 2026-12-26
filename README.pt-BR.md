@@ -14,7 +14,7 @@ para agentes de IA. Ele guarda a memória como afirmações explícitas
 substituição — num arquivo JSONL simples, que você pode ler, comparar
 (diff), copiar e levar com você.
 
-> **Status: v0.1.3 — começo.** É uma base funcional, não uma plataforma
+> **Status: v0.2.0 — começo.** É uma base funcional, não uma plataforma
 > pronta. Leia as [limitações honestas](#limitações-honestas) antes de
 > construir em cima dele.
 

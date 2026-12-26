@@ -13,9 +13,11 @@ It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.1.3 — early.** This is a working foundation, not a finished
-> platform. Read the [honest limitations](#honest-limitations) before you
-> build on it.
+> **Status: v0.2.0.** The big hardening + features release: hash-chain
+> integrity, namespaces, bi-temporal recall, hygiene tooling, encrypted
+> backups and 12 MCP tools — still zero dependencies, still plain JSONL,
+> still backward compatible with v0.1 files. Read the
+> [honest limitations](#honest-limitations) before you build on it.
 
 [Português (Brasil)](README.pt-BR.md) · [Protocol](docs/PROTOCOL.md) ·
 [Roadmap](ROADMAP.md) · [Contributing](https://github.com/zZmrdsZz/memviva/blob/main/CONTRIBUTING.md) ·
@@ -117,7 +119,17 @@ const mem = new MemoryStore({ file: "./memory.jsonl" }); // or new MemoryStore()
 | `mem.list({ status })` | claims | List claims, optionally filtered by status. |
 | `mem.exportJSONL()` | `string` | Export the whole store as JSONL text. |
 | `mem.importJSONL(text)` | `{ imported, skipped }` | Import JSONL text, skipping lines that cannot be imported. |
-| `mem.buildContext(query, { tokenBudget })` | `string` | Build a prompt-ready context block from the best-matching claims within a token budget. |
+| `mem.buildContext(query, { tokenBudget })` | `string` | Build a prompt-ready context block (boot pack + relevant + recent) within a token budget. |
+| `mem.rememberMany(claims)` / `mem.update(id, patch)` | claims | Batch remember; update via explicit supersession. |
+| `mem.timeline()` / `mem.history(subject, predicate)` | events/claims | Chronological log; full history of one fact. |
+| `mem.related(id)` | `[{ claim, depth }]` | Graph neighbourhood: links, chain, same subject. |
+| `mem.conflicts()` / `mem.review()` / `mem.doctor()` | reports | Active contradictions; stale/low-confidence/expired; integrity health check. |
+| `mem.verify()` | report | Verify the SHA-256 hash chain (tamper detection). |
+| `mem.exportMarkdown()` / `exportCSV()` / `exportJSON()` | `string` | Portable exports beyond JSONL. |
+| `mem.importMarkdown(text)` / `mem.merge(other)` | counts | Import notes; merge two memories (git-friendly sync). |
+| `mem.exportEncrypted(pass)` / `importEncrypted(text, pass)` | string/counts | AES-256-GCM encrypted backup, passphrase held by you. |
+| `mem.episode(summary)` | claim | Record a session summary other claims can link to. |
+| `mem.extract(text, { endpoint })` | `Promise<claims>` | Optional fact extraction with YOUR LLM endpoint. |
 
 A claim has this shape:
 
@@ -134,6 +146,10 @@ A claim has this shape:
   "validUntil": null,
   "supersedes": [],
   "tags": ["preferences", "ui"],
+  "namespace": "default",
+  "links": [],
+  "prevHash": "…",
+  "hash": "…",
   "status": "active"
 }
 ```
@@ -155,6 +171,12 @@ memviva explain <id>
 memviva forget <id> --reason "user asked to forget"
 memviva export > memory-backup.jsonl
 memviva import memory-backup.jsonl
+memviva doctor                 # hash-chain integrity + health
+memviva review                 # stale / low-confidence / conflicts
+memviva timeline
+memviva backup backup.enc --encrypt
+memviva hook session-start     # boot context for coding-agent hooks
+memviva init                   # create file + MCP config snippet
 memviva demo
 memviva serve-mcp
 ```
@@ -171,7 +193,9 @@ MemViva can serve its memory to any MCP-capable agent over stdio
 memviva serve-mcp --file ./memory.jsonl
 ```
 
-It exposes five tools: `remember`, `recall`, `forget`, `explain`, and `stats`.
+It exposes twelve tools: `remember`, `remember_many`, `update`, `recall`,
+`forget`, `explain`, `stats`, `list`, `timeline`, `related`, `context`,
+and `verify`.
 A ready-to-adapt client configuration lives in
 [`examples/mcp-config.json`](examples/mcp-config.json).
 
@@ -185,24 +209,33 @@ A ready-to-adapt client configuration lives in
 - **Forgetting:** `forget` writes a tombstone with a reason. Forgotten
   claims no longer surface in `recall`, but the removal itself is
   auditable.
-- **Recall:** lexical ranking (BM25-like) over claim text, weighted by
-  things like confidence and recency. No embeddings in v0.1.
+- **Recall:** hybrid lexical ranking (BM25 + PT/EN stemming + fuzzy +
+  entity/tag boosts + optional temporal decay), bi-temporal `asOf`
+  queries, namespaces and rich filters. No embeddings — by design.
+- **Integrity:** every event is hash-chained (SHA-256); `doctor`
+  verifies the chain and reports orphans/broken links/conflicts.
+- **Safety:** lockfile + fsync appends, private file permissions,
+  strict schema validation, prompt-injection fencing in context blocks.
 - **Context building:** `buildContext` packs the top claims into a
   compact text block that fits a token budget, ready to paste into a
   prompt.
 
 ## Honest limitations
 
-v0.1 is deliberately small. In particular:
+MemViva is deliberately small. In particular:
 
-- **Lexical ranking only.** BM25-like scoring, **no embeddings** and no
-  semantic search. Synonyms and paraphrases may not match.
-- **No sync.** The JSONL file is local. Copying it between machines is
-  your job (git works well).
-- **No encryption.** The file is plain text. Anyone who can read the
-  file can read the memory. See [`SECURITY.md`](https://github.com/zZmrdsZz/memviva/blob/main/SECURITY.md).
-- **Single-writer.** One process should write to a given file at a time.
-  Concurrent writers can interleave or lose updates.
+- **Lexical ranking only.** Hybrid BM25/stemming/fuzzy scoring, **no
+  embeddings** and no semantic search. Deep paraphrases may not match.
+  Optional LLM extraction uses *your* endpoint and key; nothing is hosted.
+- **No hosted sync.** The JSONL file is local. `merge` + git is the
+  supported way to carry memory between machines.
+- **Plain text by default.** The memory file is inspectable JSONL
+  (0600 permissions). Encrypted *backups* exist; at-rest encryption of
+  the live file would break inspectability, so it stays opt-in via backup.
+  See [`SECURITY.md`](https://github.com/zZmrdsZz/memviva/blob/main/SECURITY.md).
+- **Lockfile, not a database.** Concurrent processes append safely, but
+  two writers racing on the same fact can still create a conflict —
+  `conflicts()`/`review()` surface it instead of hiding it.
 - **Not a vector database**, and not a replacement for systems like
   mem0, Letta, or Zep at scale. Those solve bigger, hosted, multi-tenant
   problems. MemViva solves the small, local, inspectable, portable one.

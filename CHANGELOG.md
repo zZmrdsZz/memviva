@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.2.0 — 2026-12-26
+
+The biggest release so far. Still zero dependencies, still plain JSONL,
+still fully backward compatible with v0.1 files.
+
+### Integrity & safety
+- **Hash chain**: every new event carries `prevHash` + SHA-256 `hash`;
+  `verify()` / `memviva doctor` detects tampering. Legacy events are
+  counted, not failed.
+- **Multi-process safety**: lockfile around appends, write-then-ingest
+  with fsync, private file permissions (0600), torn final line
+  quarantined instead of refusing the whole store.
+- **Strict schema validation** on load/import; tombstones can no longer
+  pre-suppress unknown claims; duplicate imports no longer grow the file.
+- **Status fixes**: forgetting a superseding claim no longer resurrects
+  the old fact; future-dated claims no longer kill current facts.
+- Validation hardening: JSON-only values (no cycles/BigInt/prototype
+  keys), size caps, real date parsing, ID collision errors, returned
+  claims are copies (no mutation aliasing).
+
+### Memory model
+- **Namespaces/scopes** (`namespace: "user" | "project" | "session" | ...`)
+  isolating supersession and filtering recall/list/stats/context.
+- **Links** between claims (`links: [{rel, target}]`) + `related()`
+  graph neighbourhood.
+- **Reaffirmations**: re-remembering a fact with new provenance records
+  an auditable event and merges confidence/tags.
+- **Episodes**: `episode()` session summaries other claims can link to.
+- `update()`, `rememberMany()`, `forgetMany()`, `forgetWhere()`.
+
+### Retrieval
+- Hybrid lexical recall: BM25 + PT/EN stemming + prefix/fuzzy matching +
+  stopwords + entity/tag boosts + optional temporal decay.
+- Filters: predicate, source, tagsAll, minConfidence, since/until,
+  namespace, offset, sort (relevance/recency/confidence).
+- **Bi-temporal queries**: `recall(query, { asOf })` answers "what was
+  believed true then?"; `list({ validAt })`, `history()`, `timeline()`.
+- Unicode tokenization (CJK/Arabic/Cyrillic queries work; un-tokenizable
+  queries return nothing instead of unrelated recent claims).
+- `buildContext` boot pack (identity/preference claims always included),
+  recent layer, markdown/plain/JSON formats, grouping, and prompt-
+  injection fencing (memory is labelled as data, not instructions).
+
+### Hygiene & portability
+- `conflicts()`, `review()` (stale/low-confidence/expired/duplicates),
+  `doctor()`, `compact()`, `backup()`.
+- Export Markdown/CSV/JSON; import JSON and Markdown notes; `merge()`
+  two memories (git-friendly sync).
+- **Encrypted backups**: AES-256-GCM + scrypt (`exportEncrypted`,
+  `memviva backup --encrypt`), passphrase held by the user.
+- **Optional LLM extraction** with the user's own endpoint
+  (`extract()`, `memviva extract`, `MEMVIVA_LLM_*` env) — nothing hosted.
+- **Coding-agent hooks**: `memviva hook session-start` (boot context)
+  and `memviva hook capture` (episode from hook JSON), `memviva init`.
+
+### MCP & CLI
+- MCP tools 5 -> 12: `remember_many`, `update`, `list`, `timeline`,
+  `related`, `context`, `verify`; argument validation, protocol
+  negotiation, JSON-RPC batches, message size cap.
+- CLI: `init`, `doctor`/`verify`, `timeline`, `history`, `related`,
+  `update`, `conflicts`, `review`, `compact`, `backup`, `restore`,
+  `merge`, `extract`, `hook`, export/import `--format`, `--namespace`,
+  proper `--flag=value` parsing with unknown-flag errors.
+
 ## 0.1.3 — 2026-12-26
 
 - New `stats` MCP tool and `memviva stats` CLI command: claim counts by

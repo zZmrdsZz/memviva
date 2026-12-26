@@ -20,6 +20,8 @@ export const MCP_TOOLS = [
         tags: { type: "array", items: { type: "string" } },
         validFrom: { type: "string" },
         validUntil: { type: "string" },
+        namespace: { type: "string", description: "Scope: user/project/session/agent" },
+        links: { type: "array", items: { type: "object", properties: { rel: { type: "string" }, target: { type: "string" } }, required: ["rel", "target"] } },
       },
       required: ["subject", "predicate", "value"],
     },
@@ -32,9 +34,11 @@ export const MCP_TOOLS = [
       type: "object",
       properties: {
         query: { type: "string" },
-        limit: { type: "number" },
-        subject: { type: "string" },
-        tag: { type: "string" },
+        limit: { type: "number" }, offset: { type: "number" },
+        subject: { type: "string" }, predicate: { type: "string" },
+        tag: { type: "string" }, namespace: { type: "string" },
+        minConfidence: { type: "number" }, asOf: { type: "string", description: "Bi-temporal: what was believed at this ISO date" },
+        sort: { type: "string", enum: ["relevance", "recency", "confidence"] },
       },
       required: ["query"],
     },
@@ -66,15 +70,93 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "remember_many",
+    description: "Store several claims at once (batch remember with the same supersession rules).",
+    inputSchema: { type: "object", properties: { claims: { type: "array", items: { type: "object" } } }, required: ["claims"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "update",
+    description: "Update a claim by id: stores a patched claim that explicitly supersedes the old one.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, patch: { type: "object" } }, required: ["id", "patch"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "list",
+    description: "List claims filtered by status/namespace/subject/tag, newest or oldest first.",
+    inputSchema: { type: "object", properties: {
+      status: { type: "string", enum: ["active", "superseded", "forgotten"] },
+      namespace: { type: "string" }, subject: { type: "string" }, tag: { type: "string" },
+      limit: { type: "number" }, offset: { type: "number" }, order: { type: "string", enum: ["asc", "desc"] },
+    } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "timeline",
+    description: "Chronological event timeline (claims, tombstones, reaffirmations).",
+    inputSchema: { type: "object", properties: { limit: { type: "number" }, since: { type: "string" }, until: { type: "string" }, namespace: { type: "string" } } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "related",
+    description: "Graph neighbourhood of a claim: links, supersession chain and same-subject claims.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, depth: { type: "number" } }, required: ["id"] },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "context",
+    description: "Build a token-budgeted, prompt-ready memory context block (boot pack + relevant + recent).",
+    inputSchema: { type: "object", properties: {
+      query: { type: "string" }, tokenBudget: { type: "number" },
+      namespace: { type: "string" }, recent: { type: "number" },
+      format: { type: "string", enum: ["markdown", "plain", "json"] },
+    }, required: ["query"] },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "verify",
+    description: "Verify memory integrity: hash chain, orphan tombstones, broken chains, active conflicts.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
-function callTool(store, name, args = {}) {
+const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+function validateArgs(name, args) {
+  const tool = MCP_TOOLS.find((t) => t.name === name);
+  if (!tool) throw new Error(`unknown tool: ${name}`);
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error(`${name}: arguments must be an object`);
+  for (const field of tool.inputSchema.required || []) {
+    if (args[field] === undefined) throw new Error(`${name}: missing required argument "${field}"`);
+  }
+  for (const [field, spec] of Object.entries(tool.inputSchema.properties || {})) {
+    const v = args[field];
+    if (v === undefined) continue;
+    if (spec.type === "string" && typeof v !== "string") throw new Error(`${name}: "${field}" must be a string`);
+    if (spec.type === "number" && typeof v !== "number") throw new Error(`${name}: "${field}" must be a number`);
+    if (spec.type === "array" && !Array.isArray(v)) throw new Error(`${name}: "${field}" must be an array`);
+    if (spec.enum && !spec.enum.includes(v)) throw new Error(`${name}: "${field}" must be one of ${spec.enum.join(", ")}`);
+  }
+  return args;
+}
+
+function callTool(store, name, rawArgs = {}) {
+  const args = validateArgs(name, rawArgs);
   switch (name) {
     case "remember": return store.remember(args);
-    case "recall": return store.recall(args.query ?? "", { limit: args.limit, subject: args.subject, tag: args.tag });
+    case "remember_many": return store.rememberMany(args.claims);
+    case "update": return store.update(args.id, args.patch);
+    case "recall": return store.recall(args.query ?? "", args);
     case "forget": return store.forget(args.id, { reason: args.reason, source: args.source });
     case "explain": return store.explain(args.id);
     case "stats": return store.stats();
+    case "list": return store.list(args);
+    case "timeline": return store.timeline(args);
+    case "related": return store.related(args.id, { depth: args.depth });
+    case "context": return { context: store.buildContext(args.query ?? "", args) };
+    case "verify": return store.doctor();
     default: throw new Error(`unknown tool: ${name}`);
   }
 }
@@ -88,7 +170,7 @@ export function handleMcpMessage(store, msg) {
     switch (method) {
       case "initialize":
         return reply({
-          protocolVersion: params?.protocolVersion || "2024-11-05",
+          protocolVersion: SUPPORTED_PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : SUPPORTED_PROTOCOLS[0],
           capabilities: { tools: {} },
           serverInfo: { name: "memviva", version: VERSION },
         });
@@ -123,10 +205,19 @@ export function serveMcp(store, input = process.stdin, output = process.stdout) 
   const rl = createInterface({ input });
   rl.on("line", (line) => {
     if (!line.trim()) return;
+    if (line.length > 1_000_000) {
+      output.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "message too large" } }) + "\n");
+      return;
+    }
     let msg;
     try { msg = JSON.parse(line); }
     catch {
       output.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n");
+      return;
+    }
+    if (Array.isArray(msg)) { // JSON-RPC batch
+      const responses = msg.map((m) => handleMcpMessage(store, m)).filter(Boolean);
+      if (responses.length) output.write(JSON.stringify(responses) + "\n");
       return;
     }
     const response = handleMcpMessage(store, msg);

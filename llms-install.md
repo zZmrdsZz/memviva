@@ -25,4 +25,5 @@ By default the memory file is `./memviva.jsonl` in the working directory;
 set the `MEMVIVA_FILE` environment variable or pass `--file <path>` after
 `serve-mcp` to choose another location.
 
-Tools exposed: `remember`, `recall`, `forget`, `explain`, `stats`.
+Tools exposed (12): `remember`, `remember_many`, `update`, `recall`, `forget`,
+`explain`, `stats`, `list`, `timeline`, `related`, `context`, `verify`.
