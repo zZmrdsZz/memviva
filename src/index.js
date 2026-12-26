@@ -52,6 +52,7 @@ function claimText(claim) {
 }
 
 
+const RECORD_KINDS = ["profile", "goal", "task", "skill", "routine", "policy", "audit"];
 const STOPWORDS = new Set(("a o e de do da dos das em no na nos nas um uma uns umas que com por para pelo pela pelos pelas " +
   "the an and or of to in on at for with is are was were be been it its this that as by from").split(" "));
 
@@ -76,11 +77,11 @@ function editDistance(a, b) {
   return prev[b.length];
 }
 
-function canonical(value) {
+function canonical(value, top = true) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  const keys = Object.keys(value).filter((k) => k !== "hash" && k !== "status").sort();
-  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  if (Array.isArray(value)) return "[" + value.map((v) => canonical(v, false)).join(",") + "]";
+  const keys = Object.keys(value).filter((k) => !(top && (k === "hash" || k === "status"))).sort();
+  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonical(value[k], false)).join(",") + "}";
 }
 
 /** SHA-256 of an event in canonical form (hash field excluded). */
@@ -162,6 +163,12 @@ export function validateEvent(event) {
     if (typeof event.target !== "string" || !event.target) return "reaffirm target required";
     return null;
   }
+  if (event.type === "record") {
+    if (!RECORD_KINDS.includes(event.kind)) return `record kind must be one of ${RECORD_KINDS.join(", ")}`;
+    if (!event.data || typeof event.data !== "object" || Array.isArray(event.data)) return "record data must be an object";
+    try { assertJsonValue(event.data); } catch (e) { return e.message; }
+    return null;
+  }
   if (typeof event.subject !== "string" || !event.subject.trim() || event.subject.length > 500) return "subject invalid";
   if (typeof event.predicate !== "string" || !event.predicate.trim() || event.predicate.length > 500) return "predicate invalid";
   if (event.value === undefined) return "value required";
@@ -193,6 +200,7 @@ export class MemoryStore {
     /** @type {Object[]} events in append order (claims + tombstones) */
     this.events = [];
     this.reaffirmations = new Map(); // claim id -> reaffirm events
+    this.records = new Map(RECORD_KINDS.map((k) => [k, new Map()])); // kind -> id -> latest record
     this.warnings = [];
     this._supersededIds = null; // cache, invalidated on ingest
     this._tokenCache = new Map();
@@ -226,6 +234,13 @@ export class MemoryStore {
       this.events.push(event);
       return true;
     }
+    if (event.type === "record") {
+      if (this.events.some((e) => e.id === event.id && e.type === "record" &&
+        e.updatedAt === event.updatedAt && canonical(e.data, false) === canonical(event.data, false))) return false;
+      this.records.get(event.kind).set(event.id, event);
+      this.events.push(event);
+      return true;
+    }
     if (event.type === "tombstone") {
       if (this.tombstones.has(event.target)) return false;
       this.tombstones.set(event.target, event);
@@ -246,8 +261,8 @@ export class MemoryStore {
     }
     const duplicate =
       (event.type === "tombstone" && this.tombstones.has(event.target)) ||
-      (event.type !== "tombstone" && event.type !== "reaffirm" && this.claims.has(event.id)) ||
-      this.events.some((e) => e.id === event.id);
+      (event.type !== "tombstone" && event.type !== "reaffirm" && event.type !== "record" && this.claims.has(event.id)) ||
+      (event.type !== "record" && this.events.some((e) => e.id === event.id));
     if (duplicate) return false;
     if (this.file) {
       mkdirSync(dirname(this.file) || ".", { recursive: true, mode: 0o700 });
@@ -756,6 +771,7 @@ export class MemoryStore {
       expired: all.filter((c) => c.status === "active" && !this.#isCurrentlyValid(c)).length,
       reaffirmations: [...this.reaffirmations.values()].reduce((n, l) => n + l.length, 0),
       events: this.events.length,
+      records: Object.fromEntries([...this.records.entries()].map(([k, m]) => [k, m.size])),
       oldest: all.length ? all[0].createdAt : null,
       newest: all.length ? all[all.length - 1].createdAt : null,
     };
@@ -786,10 +802,12 @@ export class MemoryStore {
     const ordered = [
       ...parsed.filter((e) => e.type !== "tombstone" && e.type !== "reaffirm"),
       ...parsed.filter((e) => e.type === "tombstone" || e.type === "reaffirm"),
-    ];
+    ]; // records travel with claims; tombstones/reaffirms last
     for (const raw of ordered) {
       let event = raw;
-      if (event.type !== "tombstone" && event.type !== "reaffirm") {
+      if (event.type === "record") {
+        // fall through: appended as-is below
+      } else if (event.type !== "tombstone" && event.type !== "reaffirm") {
         const createdAt = event.createdAt || new Date().toISOString();
         event = {
           ...event,
@@ -960,6 +978,213 @@ export class MemoryStore {
     }
     if (format !== "plain") out += "```\n";
     return estimateTokens(out) <= tokenBudget ? out : out.slice(0, tokenBudget * 4);
+  }
+
+
+  // ------------------------------------------------------------------
+  // Beyond memory: the identity layer. Profile, goals, tasks, skills,
+  // routines, policies and an audit log — all as auditable record
+  // events in the same JSONL file, hash-chained like everything else.
+  // ------------------------------------------------------------------
+
+  #record(kind, data, id) {
+    const now = new Date().toISOString();
+    const existing = id ? this.records.get(kind).get(id) : null;
+    const event = {
+      type: "record", kind,
+      id: id || randomUUID(),
+      data: structuredClone(data),
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    this.#append(event);
+    return structuredClone(event.data ? { id: event.id, ...event.data, createdAt: event.createdAt, updatedAt: event.updatedAt } : event);
+  }
+
+  #listRecords(kind, filter) {
+    return [...this.records.get(kind).values()]
+      .map((e) => ({ id: e.id, ...structuredClone(e.data), createdAt: e.createdAt, updatedAt: e.updatedAt }))
+      .filter((r) => !filter || filter(r))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  /** Agent/user profile: name, persona, values, preferences — merged on set. */
+  setProfile(patch = {}) {
+    const current = this.getProfile();
+    const { id, createdAt, updatedAt, ...rest } = { ...current, ...patch };
+    return this.#record("profile", rest, current.id || "profile");
+  }
+  getProfile() {
+    const all = this.#listRecords("profile");
+    return all[all.length - 1] || {};
+  }
+
+  addGoal(input = {}) {
+    if (!input.title) throw new TypeError("addGoal: title is required");
+    return this.#record("goal", {
+      title: String(input.title), description: input.description || "",
+      status: input.status || "active", deadline: input.deadline || null,
+      namespace: input.namespace || this.defaultNamespace, progress: input.progress ?? 0,
+    });
+  }
+  listGoals(options = {}) {
+    return this.#listRecords("goal", (g) =>
+      (!options.status || g.status === options.status) &&
+      (!options.namespace || g.namespace === options.namespace));
+  }
+  updateGoal(id, patch = {}) {
+    const goal = this.#listRecords("goal").find((g) => g.id === id);
+    if (!goal) throw new Error(`updateGoal: unknown goal id ${id}`);
+    const { id: _id, createdAt, updatedAt, ...data } = { ...goal, ...patch };
+    return this.#record("goal", data, id);
+  }
+  completeGoal(id) { return this.updateGoal(id, { status: "completed", progress: 100 }); }
+
+  addTask(input = {}) {
+    if (!input.title) throw new TypeError("addTask: title is required");
+    return this.#record("task", {
+      title: String(input.title), status: input.status || "open",
+      goalId: input.goalId || null, due: input.due || null,
+      priority: input.priority || "normal", namespace: input.namespace || this.defaultNamespace,
+    });
+  }
+  listTasks(options = {}) {
+    return this.#listRecords("task", (t) =>
+      (!options.status || t.status === options.status) &&
+      (!options.goalId || t.goalId === options.goalId) &&
+      (!options.namespace || t.namespace === options.namespace));
+  }
+  updateTask(id, patch = {}) {
+    const task = this.#listRecords("task").find((t) => t.id === id);
+    if (!task) throw new Error(`updateTask: unknown task id ${id}`);
+    const { id: _id, createdAt, updatedAt, ...data } = { ...task, ...patch };
+    return this.#record("task", data, id);
+  }
+  completeTask(id) { return this.updateTask(id, { status: "done" }); }
+
+  /** Skill registry: reusable instructions the agent carries between models. */
+  registerSkill(input = {}) {
+    if (!input.name || !input.instructions) throw new TypeError("registerSkill: name and instructions are required");
+    const existing = this.getSkill(input.name);
+    return this.#record("skill", {
+      name: String(input.name), description: input.description || "",
+      instructions: String(input.instructions), trigger: input.trigger || "",
+      version: input.version || ((existing?.version || 0) + 1),
+    }, existing?.id);
+  }
+  listSkills() { return this.#listRecords("skill"); }
+  getSkill(name) {
+    return this.#listRecords("skill").find((s) => normalize(s.name) === normalize(name)) || null;
+  }
+
+  /** Routines: schedule definitions ("daily 09:00", "weekly mon 09:00", "every 2h"). */
+  addRoutine(input = {}) {
+    if (!input.name || !input.schedule) throw new TypeError("addRoutine: name and schedule are required");
+    return this.#record("routine", {
+      name: String(input.name), schedule: String(input.schedule),
+      action: input.action || "", enabled: input.enabled !== false,
+      namespace: input.namespace || this.defaultNamespace,
+    });
+  }
+  listRoutines() { return this.#listRecords("routine"); }
+  dueRoutines(now = new Date()) {
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const day = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][now.getDay()];
+    return this.listRoutines().filter((r) => {
+      if (!r.enabled) return false;
+      const s = r.schedule.trim().toLowerCase();
+      if (s === `daily ${hhmm}`) return true;
+      if (s === `weekly ${day} ${hhmm}`) return true;
+      const every = s.match(/^every (\d+)h$/);
+      if (every) return now.getMinutes() === 0 && now.getHours() % Number(every[1]) === 0;
+      return false;
+    });
+  }
+
+  /** Policies: what the agent may do without asking. Default is "ask". */
+  setPolicy(input = {}) {
+    if (!input.action || !["allow", "deny", "ask"].includes(input.decision)) {
+      throw new TypeError('setPolicy: action and decision ("allow"|"deny"|"ask") are required');
+    }
+    const existing = this.listPolicies().find((p) => normalize(p.action) === normalize(input.action));
+    return this.#record("policy", {
+      action: String(input.action), decision: input.decision, note: input.note || "",
+    }, existing?.id);
+  }
+  listPolicies() { return this.#listRecords("policy"); }
+  checkPolicy(action) {
+    const exact = this.listPolicies().find((p) => normalize(p.action) === normalize(action));
+    if (exact) return { action, decision: exact.decision, source: "policy" };
+    const prefix = this.listPolicies()
+      .filter((p) => normalize(action).startsWith(normalize(p.action)))
+      .sort((a, b) => b.action.length - a.action.length)[0];
+    if (prefix) return { action, decision: prefix.decision, source: `policy:${prefix.action}` };
+    return { action, decision: "ask", source: "default" };
+  }
+
+  /** Append-only audit log for agent actions. */
+  logAudit(action, details = {}) {
+    return this.#record("audit", { action: String(action), details });
+  }
+  auditLog(options = {}) {
+    const limit = clampInt(options.limit ?? 100, 0, 100_000, "limit");
+    return this.#listRecords("audit").slice(-limit);
+  }
+
+  /**
+   * The identity pack: everything that makes this agent itself, in one
+   * portable bundle — profile, goals, tasks, skills, routines, policies
+   * and the memory context. Carry it to any model.
+   */
+  identityPack(options = {}) {
+    return {
+      format: "memviva-identity", version: 1,
+      exportedAt: new Date().toISOString(),
+      profile: this.getProfile(),
+      goals: this.listGoals({ status: "active" }),
+      tasks: this.listTasks({ status: "open" }),
+      skills: this.listSkills(),
+      routines: this.listRoutines(),
+      policies: this.listPolicies(),
+      memory: this.buildContext(options.query || "identity preferences goals", {
+        tokenBudget: options.tokenBudget ?? 800, recent: 5, namespace: options.namespace,
+      }),
+      stats: this.stats(),
+    };
+  }
+  exportIdentity(options) { return JSON.stringify(this.identityPack(options), null, 2); }
+  importIdentity(text) {
+    const pack = JSON.parse(String(text));
+    if (pack.format !== "memviva-identity") throw new TypeError("importIdentity: not a MemViva identity pack");
+    let imported = 0;
+    if (pack.profile && Object.keys(pack.profile).length) { this.setProfile(pack.profile); imported++; }
+    for (const g of pack.goals || []) { this.addGoal(g); imported++; }
+    for (const t of pack.tasks || []) { this.addTask(t); imported++; }
+    for (const s of pack.skills || []) { this.registerSkill(s); imported++; }
+    for (const r of pack.routines || []) { this.addRoutine(r); imported++; }
+    for (const p of pack.policies || []) { this.setPolicy(p); imported++; }
+    return { imported };
+  }
+
+  /** Full boot context: identity + goals + tasks + policies + memory. */
+  bootContext(query = "", options = {}) {
+    const profile = this.getProfile();
+    const lines = ["# Agent identity (MemViva)"];
+    if (profile.name) lines.push(`Name: ${profile.name}`);
+    if (profile.persona) lines.push(`Persona: ${profile.persona}`);
+    if (profile.values) lines.push(`Values: ${Array.isArray(profile.values) ? profile.values.join(", ") : profile.values}`);
+    const goals = this.listGoals({ status: "active" });
+    if (goals.length) lines.push("\n## Active goals", ...goals.map((g) => `- ${g.title}${g.deadline ? ` (by ${g.deadline})` : ""} [${g.progress}%]`));
+    const tasks = this.listTasks({ status: "open" });
+    if (tasks.length) lines.push("\n## Open tasks", ...tasks.map((t) => `- ${t.title}${t.due ? ` (due ${t.due})` : ""}`));
+    const skills = this.listSkills();
+    if (skills.length) lines.push("\n## Skills", ...skills.map((s) => `- ${s.name}: ${s.description || s.trigger}`));
+    const policies = this.listPolicies();
+    if (policies.length) lines.push("\n## Policies", ...policies.map((p) => `- ${p.action}: ${p.decision}`));
+    lines.push("", this.buildContext(query || "identity preferences goals", {
+      tokenBudget: options.tokenBudget ?? 800, recent: options.recent ?? 5, namespace: options.namespace,
+    }));
+    return lines.join("\n");
   }
 
   /** Record a session/episode summary as a claim other claims can link to. */

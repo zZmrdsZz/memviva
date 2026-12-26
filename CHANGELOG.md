@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — 2026-12-26
+
+**Beyond memory: the identity layer.** MemViva now carries everything
+that makes an agent itself, in the same auditable, hash-chained JSONL:
+
+- **Profile**: name, persona, values, preferences (`setProfile` merges).
+- **Goals & tasks**: status, progress, deadlines, goal-linked tasks.
+- **Skill registry**: reusable instructions with versioning, carried
+  between models.
+- **Routines**: schedule definitions (`daily 09:00`, `weekly mon 09:00`,
+  `every 2h`) with `dueRoutines()`.
+- **Policies**: allow/deny/ask rules with prefix matching; default is
+  "ask" — the agent knows what it may do without asking.
+- **Audit log**: append-only record of agent actions.
+- **Identity pack**: `identityPack()` / `exportIdentity()` /
+  `importIdentity()` bundle profile+goals+tasks+skills+routines+
+  policies+memory context; `bootContext()` renders the full boot block.
+- MCP tools 12 -> 18 (`profile`, `goal`, `task`, `skill`, `policy`,
+  `identity_pack`); CLI: `profile|goal|task|skill|routine|policy|audit|pack`.
+- `hook session-start` now emits the full boot context.
+- Records are hash-chained record events; v0.1/v0.2 files load unchanged.
+
 ## 0.2.0 — 2026-12-26
 
 The biggest release so far. Still zero dependencies, still plain JSONL,

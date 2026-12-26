@@ -1,12 +1,12 @@
 # MemViva
 
-> Open, portable, local-first memory layer for AI agents. Memory is stored as
+> Open, portable, local-first identity layer (memory + profile/goals/tasks/skills/routines/policies) for AI agents. Memory is stored as
 > explicit claims — each with provenance, confidence, validity and a
 > supersession chain — in a plain JSONL file you own. Forgetting leaves an
 > auditable tombstone instead of silent deletion.
 
 - Install: `npm install memviva` (Node >= 20, zero dependencies, MIT)
-- MCP server: `npx memviva serve-mcp` (12 tools: remember, remember_many, update, recall, forget, explain, stats, list, timeline, related, context, verify)
+- MCP server: `npx memviva serve-mcp` (18 tools: remember, remember_many, update, recall, forget, explain, stats, list, timeline, related, context, verify)
 - CLI: `memviva remember|recall|forget|explain|stats|timeline|doctor|review|backup|merge|extract|hook|init|export|import|demo`
 - Demo: https://memviva.vercel.app
 - Source: https://github.com/zZmrdsZz/memviva

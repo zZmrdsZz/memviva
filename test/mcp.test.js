@@ -14,7 +14,7 @@ test("MCP handshake: initialize + tools/list + tools/call (in-process)", () => {
   assert.equal(init.result.serverInfo.name, "memviva");
   assert.equal(handleMcpMessage(store, { jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list = handleMcpMessage(store, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["remember", "recall", "forget", "explain", "stats", "remember_many", "update", "list", "timeline", "related", "context", "verify"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["remember", "recall", "forget", "explain", "stats", "remember_many", "update", "list", "timeline", "related", "context", "verify", "profile", "goal", "task", "skill", "policy", "identity_pack"]);
   const remembered = handleMcpMessage(store, {
     jsonrpc: "2.0", id: 3, method: "tools/call",
     params: { name: "remember", arguments: { subject: "Ana", predicate: "lives in", value: "Recife", source: "mcp-test" } },
@@ -49,7 +49,7 @@ test("MCP over real stdio process (CLI serve-mcp)", async () => {
   const responses = lines.map((l) => JSON.parse(l));
   assert.equal(responses.length, 3);
   assert.equal(responses[0].result.serverInfo.name, "memviva");
-  assert.equal(responses[1].result.tools.length, 12);
+  assert.equal(responses[1].result.tools.length, 18);
   assert.equal(JSON.parse(responses[2].result.content[0].text).value, "yes");
 });
 

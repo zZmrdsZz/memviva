@@ -35,7 +35,15 @@ Commands:
   hook capture               read hook JSON on stdin, store an episode claim
   init                       create the memory file + print MCP config snippet
   demo                       run a self-contained in-memory demo
-  serve-mcp                  serve MCP tools over stdio (12 tools)
+  profile [get|set k=v...]   agent/user profile (identity layer)
+  goal add|list|done         goals with progress/deadline
+  task add|list|done         tasks, optionally linked to a goal
+  skill add|list|get         skill registry carried between models
+  routine add|list|due       schedule definitions (daily HH:MM, weekly ddd HH:MM, every Nh)
+  policy set|list|check      allow|deny|ask rules (default: ask)
+  audit [action]             append-only audit log
+  pack [--format json]       full identity pack / boot context
+  serve-mcp                  serve MCP tools over stdio (18 tools)
 
 Options:
   --file PATH   memory JSONL file (default: $MEMVIVA_FILE or ./memviva.jsonl)
@@ -50,7 +58,7 @@ Models are interchangeable. Memory is identity. Keep yours in a file you own.`;
 const BOOLEAN_FLAGS = new Set(["json", "help", "version", "encrypt"]);
 const KNOWN_FLAGS = new Set(["json","help","version","encrypt","file","subject","predicate","value","source",
   "confidence","tags","limit","offset","status","reason","namespace","format","since","until","tag",
-  "min-confidence","as-of","sort","depth","budget","query"]);
+  "min-confidence","as-of","sort","depth","budget","query","title","description","deadline","goal","due","priority","name","instructions","trigger","schedule","decision","note","progress"]);
 
 function parseArgs(argv) {
   const flags = {}, positional = [];
@@ -302,7 +310,7 @@ async function main() {
     }
     case "hook": {
       if (positional[0] === "session-start") {
-        process.stdout.write(mem.buildContext(flags.query || "current project user preferences", {
+        process.stdout.write(mem.bootContext(flags.query || "current project user preferences", {
           tokenBudget: flags.budget ? Number(flags.budget) : 800, recent: 5, namespace: flags.namespace,
         }));
       } else if (positional[0] === "capture") {
@@ -324,6 +332,55 @@ async function main() {
       console.log(`memory file ready: ${file}`);
       console.log("MCP config snippet:");
       console.log(JSON.stringify({ mcpServers: { memviva: { command: "npx", args: ["-y", "memviva", "serve-mcp", "--file", file] } } }, null, 2));
+      break;
+    }
+
+    case "profile": {
+      if (positional[0] === "set") {
+        const patch = {};
+        for (const kv of positional.slice(1)) { const i = kv.indexOf("="); if (i > 0) patch[kv.slice(0, i)] = kv.slice(i + 1); }
+        print(mem.setProfile(patch), flags.json, JSON.stringify(mem.getProfile(), null, 2));
+      } else print(mem.getProfile(), flags.json, JSON.stringify(mem.getProfile(), null, 2));
+      break;
+    }
+    case "goal": {
+      if (positional[0] === "add") { const g = mem.addGoal({ title: flags.title || positional.slice(1).join(" "), description: flags.description, deadline: flags.deadline, namespace: flags.namespace }); print(g, flags.json, `goal ${g.id}: ${g.title}`); }
+      else if (positional[0] === "done") { const g = mem.completeGoal(positional[1]); print(g, flags.json, `completed: ${g.title}`); }
+      else { const goals = mem.listGoals({ status: flags.status, namespace: flags.namespace }); print(goals, flags.json, goals.length ? goals.map((g) => `[${g.status}] ${g.title} (${g.progress}%) id=${g.id}`).join("\n") : "(no goals)"); }
+      break;
+    }
+    case "task": {
+      if (positional[0] === "add") { const t = mem.addTask({ title: flags.title || positional.slice(1).join(" "), goalId: flags.goal, due: flags.due, priority: flags.priority, namespace: flags.namespace }); print(t, flags.json, `task ${t.id}: ${t.title}`); }
+      else if (positional[0] === "done") { const t = mem.completeTask(positional[1]); print(t, flags.json, `done: ${t.title}`); }
+      else { const tasks = mem.listTasks({ status: flags.status, namespace: flags.namespace }); print(tasks, flags.json, tasks.length ? tasks.map((t) => `[${t.status}] ${t.title}${t.due ? ` due=${t.due}` : ""} id=${t.id}`).join("\n") : "(no tasks)"); }
+      break;
+    }
+    case "skill": {
+      if (positional[0] === "add") { const sk = mem.registerSkill({ name: flags.name || positional[1], description: flags.description, instructions: flags.instructions || positional.slice(2).join(" "), trigger: flags.trigger }); print(sk, flags.json, `skill ${sk.name} v${sk.version}`); }
+      else if (positional[0] === "get") { const sk = mem.getSkill(positional[1]); print(sk, flags.json, sk ? `${sk.name} v${sk.version}\n${sk.instructions}` : "(not found)"); }
+      else { const skills = mem.listSkills(); print(skills, flags.json, skills.length ? skills.map((x) => `${x.name} v${x.version} — ${x.description || x.trigger}`).join("\n") : "(no skills)"); }
+      break;
+    }
+    case "routine": {
+      if (positional[0] === "add") { const r = mem.addRoutine({ name: flags.name || positional[1], schedule: flags.schedule, action: flags.description, namespace: flags.namespace }); print(r, flags.json, `routine ${r.name}: ${r.schedule}`); }
+      else if (positional[0] === "due") { const due = mem.dueRoutines(); print(due, flags.json, due.length ? due.map((r) => `${r.name}: ${r.action}`).join("\n") : "(nothing due)"); }
+      else { const routines = mem.listRoutines(); print(routines, flags.json, routines.length ? routines.map((r) => `${r.name} [${r.schedule}] ${r.action}`).join("\n") : "(no routines)"); }
+      break;
+    }
+    case "policy": {
+      if (positional[0] === "set") { const pol = mem.setPolicy({ action: positional[1], decision: flags.decision || positional[2], note: flags.note }); print(pol, flags.json, `${pol.action}: ${pol.decision}`); }
+      else if (positional[0] === "check") { const c = mem.checkPolicy(positional.slice(1).join(" ")); print(c, flags.json, `${c.action}: ${c.decision} (${c.source})`); }
+      else { const policies = mem.listPolicies(); print(policies, flags.json, policies.length ? policies.map((x) => `${x.action}: ${x.decision}`).join("\n") : "(no policies; default: ask)"); }
+      break;
+    }
+    case "audit": {
+      if (positional.length) { const a = mem.logAudit(positional.join(" ")); print(a, flags.json, `audited: ${a.action}`); }
+      else { const log = mem.auditLog({ limit: flags.limit ? Number(flags.limit) : 50 }); print(log, flags.json, log.length ? log.map((a) => `${a.createdAt} ${a.action}`).join("\n") : "(empty)"); }
+      break;
+    }
+    case "pack": {
+      if (flags.format === "json" || flags.json) console.log(mem.exportIdentity({ namespace: flags.namespace }));
+      else console.log(mem.bootContext(flags.query || "", { namespace: flags.namespace }));
       break;
     }
     case "serve-mcp":

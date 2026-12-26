@@ -8,16 +8,16 @@
 
 **Models are interchangeable. Memory is identity.**
 
-MemViva is a small, open, portable, local-first memory layer for AI agents.
+MemViva is a small, open, portable, local-first **identity layer** for AI agents.
 It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.2.0.** The big hardening + features release: hash-chain
-> integrity, namespaces, bi-temporal recall, hygiene tooling, encrypted
-> backups and 12 MCP tools — still zero dependencies, still plain JSONL,
-> still backward compatible with v0.1 files. Read the
-> [honest limitations](#honest-limitations) before you build on it.
+> **Status: v0.3.0 — beyond memory.** Profile, goals, tasks, skills,
+> routines, policies and audit log join the memory claims in one
+> hash-chained JSONL file: the whole identity of the agent, portable
+> between models. Still zero dependencies, still backward compatible.
+> Read the [honest limitations](#honest-limitations) before you build on it.
 
 [Português (Brasil)](README.pt-BR.md) · [Protocol](docs/PROTOCOL.md) ·
 [Roadmap](ROADMAP.md) · [Contributing](https://github.com/zZmrdsZz/memviva/blob/main/CONTRIBUTING.md) ·
@@ -193,11 +193,34 @@ MemViva can serve its memory to any MCP-capable agent over stdio
 memviva serve-mcp --file ./memory.jsonl
 ```
 
-It exposes twelve tools: `remember`, `remember_many`, `update`, `recall`,
-`forget`, `explain`, `stats`, `list`, `timeline`, `related`, `context`,
-and `verify`.
+It exposes eighteen tools: the memory tools (`remember`, `remember_many`,
+`update`, `recall`, `forget`, `explain`, `stats`, `list`, `timeline`,
+`related`, `context`, `verify`) and the identity tools (`profile`,
+`goal`, `task`, `skill`, `policy`, `identity_pack`).
 A ready-to-adapt client configuration lives in
 [`examples/mcp-config.json`](examples/mcp-config.json).
+
+## Beyond memory: the identity layer
+
+Memory is only part of who an agent is. v0.3 carries the rest in the
+same file, as hash-chained record events:
+
+```js
+mem.setProfile({ name: "Muse", persona: "direct and warm", values: ["truth"] });
+const goal = mem.addGoal({ title: "10k MRR", deadline: "2027-02-01" });
+mem.addTask({ title: "ship the launch post", goalId: goal.id });
+mem.registerSkill({ name: "site-quality", instructions: "screenshot before delivering" });
+mem.addRoutine({ name: "morning briefing", schedule: "daily 09:00", action: "summarize" });
+mem.setPolicy({ action: "spend money", decision: "deny" });
+mem.checkPolicy("spend money on ads"); // { decision: "deny", ... }
+mem.logAudit("published v0.3", { channel: "npm" });
+
+const pack = mem.exportIdentity(); // profile+goals+tasks+skills+routines+policies+memory
+console.log(mem.bootContext("what matters today?")); // full boot block for any model
+```
+
+Switch models, keep the whole agent: identity, goals, skills, rules
+and memory travel together in one file you own.
 
 ## How it works
 

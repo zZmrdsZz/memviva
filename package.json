@@ -2,7 +2,7 @@
   "bin": {
     "memviva": "bin/memviva.js"
   },
-  "description": "Open, portable, local-first memory layer for AI agents: auditable claims with provenance, explicit supersession and forget tombstones, in plain JSONL.",
+  "description": "Open, portable, local-first identity layer for AI agents: auditable memory claims, profile, goals, tasks, skills, routines and policies in plain JSONL.",
   "engines": {
     "node": ">=20"
   },
@@ -31,10 +31,12 @@
   "keywords": [
     "ai-agents",
     "memory",
+    "identity",
     "mcp",
     "local-first",
     "jsonl",
-    "provenance"
+    "provenance",
+    "agent-os"
   ],
   "license": "MIT",
   "main": "src/index.js",
@@ -50,6 +52,6 @@
   },
   "type": "module",
   "types": "src/index.d.ts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mcpName": "io.github.zZmrdsZz/memviva"
 }

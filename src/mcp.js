@@ -120,6 +120,57 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "profile",
+    description: "Get or merge-update the agent/user profile (name, persona, values, preferences).",
+    inputSchema: { type: "object", properties: { patch: { type: "object" } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "goal",
+    description: "Goals: action add|list|update|complete. Active goals are part of the identity pack.",
+    inputSchema: { type: "object", properties: {
+      action: { type: "string", enum: ["add", "list", "update", "complete"] },
+      id: { type: "string" }, title: { type: "string" }, description: { type: "string" },
+      deadline: { type: "string" }, status: { type: "string" }, progress: { type: "number" }, namespace: { type: "string" },
+    }, required: ["action"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "task",
+    description: "Tasks: action add|list|update|complete, optionally linked to a goal.",
+    inputSchema: { type: "object", properties: {
+      action: { type: "string", enum: ["add", "list", "update", "complete"] },
+      id: { type: "string" }, title: { type: "string" }, goalId: { type: "string" },
+      due: { type: "string" }, status: { type: "string" }, priority: { type: "string" }, namespace: { type: "string" },
+    }, required: ["action"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "skill",
+    description: "Skill registry: action register|list|get. Reusable instructions carried between models.",
+    inputSchema: { type: "object", properties: {
+      action: { type: "string", enum: ["register", "list", "get"] },
+      name: { type: "string" }, description: { type: "string" },
+      instructions: { type: "string" }, trigger: { type: "string" },
+    }, required: ["action"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "policy",
+    description: "Policies: action set|list|check. What the agent may do without asking (allow|deny|ask, default ask).",
+    inputSchema: { type: "object", properties: {
+      action: { type: "string", enum: ["set", "list", "check"] },
+      policyAction: { type: "string" }, decision: { type: "string", enum: ["allow", "deny", "ask"] }, note: { type: "string" },
+    }, required: ["action"] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "identity_pack",
+    description: "The full identity pack: profile, active goals, open tasks, skills, routines, policies and memory context. Carry the agent to any model.",
+    inputSchema: { type: "object", properties: { query: { type: "string" }, tokenBudget: { type: "number" }, namespace: { type: "string" } } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
 const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -157,6 +208,26 @@ function callTool(store, name, rawArgs = {}) {
     case "related": return store.related(args.id, { depth: args.depth });
     case "context": return { context: store.buildContext(args.query ?? "", args) };
     case "verify": return store.doctor();
+    case "profile": return args.patch ? store.setProfile(args.patch) : store.getProfile();
+    case "goal":
+      if (args.action === "add") return store.addGoal(args);
+      if (args.action === "list") return store.listGoals(args);
+      if (args.action === "complete") return store.completeGoal(args.id);
+      return store.updateGoal(args.id, args);
+    case "task":
+      if (args.action === "add") return store.addTask(args);
+      if (args.action === "list") return store.listTasks(args);
+      if (args.action === "complete") return store.completeTask(args.id);
+      return store.updateTask(args.id, args);
+    case "skill":
+      if (args.action === "register") return store.registerSkill(args);
+      if (args.action === "get") return store.getSkill(args.name) || { found: false };
+      return store.listSkills();
+    case "policy":
+      if (args.action === "set") return store.setPolicy({ action: args.policyAction, decision: args.decision, note: args.note });
+      if (args.action === "check") return store.checkPolicy(args.policyAction);
+      return store.listPolicies();
+    case "identity_pack": return store.identityPack(args);
     default: throw new Error(`unknown tool: ${name}`);
   }
 }
