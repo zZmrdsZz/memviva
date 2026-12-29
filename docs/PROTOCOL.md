@@ -86,9 +86,10 @@ A claim's `status` is one of:
 - **`forgotten`** — removed by an explicit `forget` (see §5). Kept as
   an auditable record; not returned as current memory.
 
-Status is derived from the log: a claim starts `active`; a later claim
-that supersedes it makes it `superseded`; a tombstone naming it makes
-it `forgotten`. Implementations may store `status` on the claim line as
+Status is derived from the log and evaluated at a point in time: a
+claim starts `active`; a successor makes it `superseded` when that
+successor takes effect (see §4); a tombstone naming it makes it
+`forgotten`. Implementations may store `status` on the claim line as
 written and recompute the effective status when loading.
 
 `list({ status })` returns claims filtered by effective status; with
@@ -102,15 +103,33 @@ different value, the new claim **supersedes** the old one:
 
 - The new claim's `supersedes` array holds the old claim's `id`
   (usually one entry; more if several active claims conflicted).
-- The old claim's effective status becomes `superseded`.
 - Neither claim is deleted. The chain is the history.
+
+When the replacement takes effect depends on its validity window:
+
+- **Correction:** a claim valid now (`validFrom` in the past or
+  present) supersedes immediately. The old claim's effective status
+  becomes `superseded` now.
+- **Scheduled successor:** a claim with a future `validFrom` links to
+  the current claim but does not erase today's answer. The current
+  claim stays `active` until the successor's `validFrom`; from that
+  moment the successor is the active claim and the predecessor is
+  `superseded`. Forgetting the successor before it starts cancels the
+  schedule; forgetting it after it took over does not resurrect the
+  predecessor.
+
+Example handoff pair: `north` valid through 2026-12-31 and `south`
+valid from 2027-01-01, with `south.supersedes = [north.id]`. Recall
+answers `north` on 2026-12-30 and `south` on 2027-01-02 (including via
+bi-temporal `asOf` recall). Sequential validity windows are a handoff,
+not a conflict.
 
 `explain(id)` returns `{ claim, chain, supersededBy, status, tombstone }`:
 
 - `claim` — the claim asked about.
 - `chain` — the ancestors this claim replaced, newest first.
-- `supersededBy` — array of claims that replaced this one (empty if
-  none).
+- `supersededBy` — array of claims that replaced this one, including
+  a scheduled successor that has not taken over yet (empty if none).
 - `status` — the claim's effective status.
 - `tombstone` — the tombstone that forgot this claim, or `null`.
 

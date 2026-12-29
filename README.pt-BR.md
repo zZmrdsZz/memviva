@@ -14,7 +14,7 @@ para agentes de IA. Ele guarda a memória como afirmações explícitas
 substituição — num arquivo JSONL simples, que você pode ler, comparar
 (diff), copiar e levar com você.
 
-> **Status: v0.3.1 — além da memória.** Perfil, objetivos, tarefas, skills,
+> **Status: v0.3.2 — além da memória.** Perfil, objetivos, tarefas, skills,
 > rotinas, políticas e auditoria junto das claims num JSONL com hash-chain:
 > a identidade inteira do agente, portátil entre modelos. Zero dependências.
 > pronta. Leia as [limitações honestas](#limitações-honestas) antes de
@@ -115,7 +115,7 @@ const mem = new MemoryStore({ file: "./memory.jsonl" }); // ou new MemoryStore()
 
 | Método | Retorna | Descrição |
 | --- | --- | --- |
-| `mem.remember({ subject, predicate, value, source, confidence, tags, validFrom, validUntil })` | claim | Guarda uma nova afirmação. Se ela conflitar com uma afirmação ativa existente de mesmo sujeito/predicado, a nova substitui a antiga. |
+| `mem.remember({ subject, predicate, value, source, confidence, tags, validFrom, validUntil })` | claim | Guarda uma nova afirmação. Se ela conflitar com uma afirmação ativa existente de mesmo sujeito/predicado, a nova substitui a antiga; um `validFrom` futuro agenda a sucessora sem apagar a resposta de hoje. |
 | `mem.recall(query, { limit })` | `[{ claim, score }]` | Ordena afirmações ativas para uma consulta em texto (léxico, estilo BM25). |
 | `mem.forget(id, { reason })` | tombstone | Esquece uma afirmação. Ela ganha uma lápide, não é apagada em silêncio. |
 | `mem.explain(id)` | `{ claim, chain, supersededBy, status }` | Mostra a afirmação, sua cadeia de substituição, o que a substituiu e seu status. |
@@ -187,7 +187,9 @@ Ele expõe dezoito ferramentas: as de memória (`remember`, `recall`, `forget`,
   no git.
 - **Substituição:** quando uma afirmação nova substitui uma antiga de
   mesmo sujeito/predicado, a antiga permanece no histórico, ligada pela
-  nova (`supersedes`), para o `explain` reconstruir a cadeia.
+  nova (`supersedes`), para o `explain` reconstruir a cadeia. Correção
+  válida agora assume agora; afirmação com `validFrom` futuro é
+  sucessora agendada e a atual continua ativa até aquela data.
 - **Esquecimento:** o `forget` escreve uma lápide com o motivo.
   Afirmações esquecidas não aparecem mais no `recall`, mas a remoção em
   si é auditável.

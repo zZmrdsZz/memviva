@@ -214,7 +214,7 @@ export class MemoryStore {
     this.reaffirmations = new Map(); // claim id -> reaffirm events
     this.records = new Map(RECORD_KINDS.map((k) => [k, new Map()])); // kind -> id -> latest record
     this.warnings = [];
-    this._supersededIds = null; // cache, invalidated on ingest
+    this._graphCache = null; // cache, invalidated on ingest
     this._tokenCache = new Map();
     this._fileSize = 0;
     this._needsNewline = false;
@@ -263,12 +263,12 @@ export class MemoryStore {
     this.claims.clear(); this.tombstones.clear(); this.events = [];
     this.reaffirmations.clear();
     this.records = new Map(RECORD_KINDS.map((k) => [k, new Map()]));
-    this._tokenCache.clear(); this._supersededIds = null;
+    this._tokenCache.clear(); this._graphCache = null;
     this.#loadFromDisk();
   }
 
   #ingest(event) {
-    this._supersededIds = null;
+    this._graphCache = null;
     if (event.type === "reaffirm") {
       if (this.events.some((e) => e.id === event.id)) return false;
       const list = this.reaffirmations.get(event.target) || [];
@@ -358,25 +358,102 @@ export class MemoryStore {
     }
   }
 
-  #supersededSet() {
-    if (!this._supersededIds) {
-      this._supersededIds = new Set();
-      for (const other of this.claims.values()) {
-        for (const id of other.supersedes || []) this._supersededIds.add(id);
-      }
-    }
-    return this._supersededIds;
+  #claimKey(claim) {
+    return `${claim.namespace || "default"}|${normalize(claim.subject)}|${normalize(claim.predicate)}`;
   }
 
-  #statusOf(claim) {
-    if (this.tombstones.has(claim.id)) return "forgotten";
-    // Superseded stays superseded even if the superseding claim is later
-    // forgotten: forgetting the new fact must not resurrect the old one.
-    if (this.#supersededSet().has(claim.id)) return "superseded";
+  #graph() {
+    if (this._graphCache) return this._graphCache;
+    const successors = new Map();
+    const byKey = new Map();
+    const order = new Map();
+    for (const claim of this.claims.values()) {
+      order.set(claim.id, order.size);
+      const key = this.#claimKey(claim);
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(claim);
+      for (const id of claim.supersedes || []) {
+        if (!successors.has(id)) successors.set(id, []);
+        successors.get(id).push(claim);
+      }
+    }
+    this._graphCache = { successors, byKey, order };
+    return this._graphCache;
+  }
+
+  #ancestorIds(claim) {
+    const seen = new Set();
+    const queue = [...(claim.supersedes || [])];
+    while (queue.length) {
+      const id = queue.shift();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const prev = this.claims.get(id);
+      if (prev) queue.push(...(prev.supersedes || []));
+    }
+    return seen;
+  }
+
+  // A successor takes over when it is both known and valid. For a
+  // correction recorded today that is today; for a scheduled successor
+  // recorded today with a future validFrom, it is that future date.
+  #effectiveAt(claim) {
+    return Math.max(
+      new Date(claim.createdAt).getTime(),
+      new Date(claim.validFrom || claim.createdAt).getTime(),
+    );
+  }
+
+  #successorCancelled(successor) {
+    const tomb = this.tombstones.get(successor.id);
+    // Forgetting a scheduled successor before it starts cancels the
+    // schedule. Forgetting it after it took over must not resurrect the
+    // predecessor.
+    return !!tomb && new Date(tomb.createdAt).getTime() < this.#effectiveAt(successor);
+  }
+
+  #isSupersededAt(claim, at) {
+    const atMs = at.getTime();
+    const graph = this.#graph();
+    const seen = new Set([claim.id]);
+    const queue = [...(graph.successors.get(claim.id) || [])];
+    while (queue.length) {
+      const successor = queue.shift();
+      if (seen.has(successor.id)) continue;
+      seen.add(successor.id);
+      if (this.#effectiveAt(successor) <= atMs && !this.#successorCancelled(successor)) return true;
+      queue.push(...(graph.successors.get(successor.id) || []));
+    }
+
+    // A later schedule recorded before an intermediate correction (or
+    // before an intermediate scheduled claim) still takes over when
+    // its window starts, even though the immutable intermediate claim
+    // could not be edited to point at it. Both replace a common
+    // ancestor; validity order decides the handoff.
+    const candidates = (graph.byKey.get(this.#claimKey(claim)) || []).filter((other) =>
+      other.id !== claim.id &&
+      this.#effectiveAt(other) <= atMs &&
+      !this.#successorCancelled(other) &&
+      valueKey(other.value) !== valueKey(claim.value) &&
+      graph.order.get(other.id) < graph.order.get(claim.id) &&
+      new Date(other.validFrom || other.createdAt) > new Date(claim.validFrom || claim.createdAt));
+    if (!candidates.length) return false;
+    const claimAncestors = this.#ancestorIds(claim);
+    if (!claimAncestors.size) return false;
+    return candidates.some((other) => {
+      const otherAncestors = this.#ancestorIds(other);
+      return [...claimAncestors].some((id) => otherAncestors.has(id));
+    });
+  }
+
+  #statusOf(claim, at = new Date()) {
+    const tomb = this.tombstones.get(claim.id);
+    if (tomb && new Date(tomb.createdAt) <= at) return "forgotten";
+    if (this.#isSupersededAt(claim, at)) return "superseded";
     return "active";
   }
 
-  #withStatus(claim) {
+  #withStatus(claim, at = new Date()) {
     const copy = structuredClone(claim);
     const reaffirms = this.reaffirmations.get(claim.id) || [];
     if (reaffirms.length) {
@@ -387,7 +464,7 @@ export class MemoryStore {
     }
     copy.namespace = copy.namespace || "default";
     copy.links = copy.links || [];
-    return { ...copy, status: this.#statusOf(claim) };
+    return { ...copy, status: this.#statusOf(claim, at) };
   }
 
   #isCurrentlyValid(claim, now = new Date()) {
@@ -399,6 +476,8 @@ export class MemoryStore {
   /**
    * Remember a claim. If an active claim with the same subject+predicate
    * holds a different value, the new claim explicitly supersedes it.
+   * A future-dated claim is a scheduled successor: it links to the
+   * current claim, which stays active until the successor's validFrom.
    * Re-remembering the identical active claim returns the existing one.
    * @returns {Claim} the stored claim (with derived status)
    */
@@ -439,13 +518,21 @@ export class MemoryStore {
 
     const key = `${namespace}|${normalize(subject)}|${normalize(predicate)}`;
     const supersedes = [];
+    const newFuture = new Date(validFrom) > nowDate;
     for (const existing of this.claims.values()) {
       const eKey = `${existing.namespace || "default"}|${normalize(existing.subject)}|${normalize(existing.predicate)}`;
       if (eKey !== key) continue;
-      if (this.#statusOf(existing) !== "active") continue;
+      if (this.#statusOf(existing, nowDate) !== "active") continue;
       const existingFuture = existing.validFrom && new Date(existing.validFrom) > nowDate;
-      if (!this.#isCurrentlyValid(existing, nowDate) && !existingFuture) continue;
-      if (existingFuture && valueKey(existing.value) !== valueKey(input.value)) continue;
+      const existingExpired = !this.#isCurrentlyValid(existing, nowDate) && !existingFuture;
+      // An expired predecessor can still be the claim a scheduled
+      // successor replaces; other expired claims stay historical.
+      if (existingExpired && !(newFuture && valueKey(existing.value) !== valueKey(input.value))) continue;
+      // A present correction does not cancel a later scheduled change.
+      // A new schedule replaces an earlier/equal schedule, but not a
+      // later one (that later schedule still takes over afterwards).
+      if (existingFuture && valueKey(existing.value) !== valueKey(input.value) &&
+          !(newFuture && new Date(existing.validFrom) <= new Date(validFrom))) continue;
       if (valueKey(existing.value) === valueKey(input.value)) {
         if (existingFuture && new Date(validFrom) <= nowDate && !input._forceNew) {
           supersedes.push(existing.id); // present fact replaces its future twin
@@ -472,7 +559,11 @@ export class MemoryStore {
         }
         return this.#withStatus(existing);
       }
-      if (new Date(validFrom) <= nowDate) supersedes.push(existing.id);
+      // Correction now: supersede now. Scheduled successor: link now,
+      // take over at validFrom (status derivation is time-aware).
+      if (!newFuture || new Date(existing.validFrom || existing.createdAt) <= new Date(validFrom)) {
+        supersedes.push(existing.id);
+      }
     }
     for (const extra of input._supersedesExtra || []) {
       if (!supersedes.includes(extra) && this.claims.has(extra)) supersedes.push(extra);
@@ -545,23 +636,21 @@ export class MemoryStore {
     const pool = [...this.claims.values()].filter((c) => {
       if (options.asOf) {
         // Bi-temporal: what was believed true at asOf (validity window +
-        // created by then + not yet superseded/forgotten by then).
+        // created by then + not yet superseded/forgotten by then). A
+        // scheduled successor supersedes at its validFrom, not when it
+        // was recorded.
         if (new Date(c.createdAt) > asOf) return false;
         if (!this.#isCurrentlyValid(c, asOf)) return false;
-        const tomb = this.tombstones.get(c.id);
-        if (tomb && new Date(tomb.createdAt) <= asOf) return false;
-        const supersededByThen = [...this.claims.values()].some((o) =>
-          (o.supersedes || []).includes(c.id) && new Date(o.createdAt) <= asOf);
-        if (supersededByThen) return false;
+        if (this.#statusOf(c, asOf) !== "active") return false;
       } else {
-        if (this.#statusOf(c) !== "active") return false;
+        if (this.#statusOf(c, asOf) !== "active") return false;
         if (!options.includeExpired && !this.#isCurrentlyValid(c, asOf)) return false;
       }
       if (options.namespace && normalize(c.namespace || "default") !== normalize(options.namespace)) return false;
       if (options.subject && normalize(c.subject) !== normalize(options.subject)) return false;
       if (options.predicate && normalize(c.predicate) !== normalize(options.predicate)) return false;
       if (options.source && normalize(c.source) !== normalize(options.source)) return false;
-      const effective = this.#withStatus(c); // reaffirmed tags/confidence count
+      const effective = this.#withStatus(c, asOf); // reaffirmed tags/confidence count
       if (options.tag && !(effective.tags || []).some((t) => normalize(t) === normalize(options.tag))) return false;
       if (options.tagsAll && !options.tagsAll.every((t) => (effective.tags || []).some((x) => normalize(x) === normalize(t)))) return false;
       if (options.minConfidence !== undefined && (effective.confidence ?? 1) < options.minConfidence) return false;
@@ -582,7 +671,7 @@ export class MemoryStore {
     if (terms.length === 0) {
       if (rawQuery.trim()) return []; // stopword-only/un-tokenizable query: no fake results
       return pool
-        .map((claim) => ({ claim: this.#withStatus(claim), score: 0 }))
+        .map((claim) => ({ claim: this.#withStatus(claim, asOf), score: 0 }))
         .sort(sorters[options.sort] || sorters.recency)
         .slice(offset, offset + limit);
     }
@@ -627,7 +716,7 @@ export class MemoryStore {
         const ageDays = Math.max(0, (nowMs - new Date(claim.createdAt).getTime()) / 86_400_000);
         score *= Math.pow(0.5, ageDays / options.decayDays);
       }
-      return { claim: this.#withStatus(claim), score: Number(score.toFixed(4)) };
+      return { claim: this.#withStatus(claim, asOf), score: Number(score.toFixed(4)) };
     });
     return scored
       .filter((r) => r.score > 0)
@@ -676,8 +765,20 @@ export class MemoryStore {
       const prev = this.claims.get(prevId);
       if (prev) { chain.push(this.#withStatus(prev)); queue.push(...(prev.supersedes || [])); }
     }
+    const graph = this.#graph();
+    const claimAncestors = this.#ancestorIds(claim);
     const supersededBy = [...this.claims.values()]
-      .filter((c) => (c.supersedes || []).includes(id))
+      .filter((c) => {
+        if ((c.supersedes || []).includes(id)) return true;
+        // Derived scheduled successor (see #isSupersededAt): recorded
+        // before this claim, valid later, replacing a common ancestor.
+        if (this.#claimKey(c) !== this.#claimKey(claim)) return false;
+        if (valueKey(c.value) === valueKey(claim.value)) return false;
+        if (!(graph.order.get(c.id) < graph.order.get(id))) return false;
+        if (!(new Date(c.validFrom || c.createdAt) > new Date(claim.validFrom || claim.createdAt))) return false;
+        const otherAncestors = this.#ancestorIds(c);
+        return [...claimAncestors].some((ancestor) => otherAncestors.has(ancestor));
+      })
       .map((c) => this.#withStatus(c));
     return {
       claim: this.#withStatus(claim),
@@ -693,13 +794,15 @@ export class MemoryStore {
   list(options = {}) {
     const limit = options.limit === undefined ? Infinity : clampInt(options.limit, 0, 1_000_000, "limit");
     const offset = clampInt(options.offset ?? 0, 0, 1_000_000, "offset");
+    const at = options.validAt ? new Date(options.validAt) : new Date();
+    if (Number.isNaN(at.getTime())) throw new TypeError("list: validAt must be a valid date");
     return [...this.claims.values()]
-      .map((c) => this.#withStatus(c))
+      .map((c) => this.#withStatus(c, at))
       .filter((c) => !options.status || c.status === options.status)
       .filter((c) => !options.namespace || normalize(c.namespace) === normalize(options.namespace))
       .filter((c) => !options.subject || normalize(c.subject) === normalize(options.subject))
       .filter((c) => !options.tag || (c.tags || []).some((t) => normalize(t) === normalize(options.tag)))
-      .filter((c) => !options.validAt || this.#isCurrentlyValid(c, new Date(options.validAt)))
+      .filter((c) => !options.validAt || this.#isCurrentlyValid(c, at))
       .sort((a, b) => options.order === "desc"
         ? b.createdAt.localeCompare(a.createdAt)
         : a.createdAt.localeCompare(b.createdAt))
@@ -732,9 +835,37 @@ export class MemoryStore {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(c);
     }
-    return [...groups.values()]
-      .filter((g) => new Set(g.map((c) => valueKey(c.value))).size > 1)
-      .map((claims) => ({ subject: claims[0].subject, predicate: claims[0].predicate, namespace: claims[0].namespace, claims }));
+    const result = [];
+    for (const group of groups.values()) {
+      const involved = new Map();
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          const a = group[i], b = group[j];
+          if (valueKey(a.value) === valueKey(b.value)) continue;
+          const overlapStart = Math.max(
+            new Date(a.validFrom || a.createdAt).getTime(),
+            new Date(b.validFrom || b.createdAt).getTime(),
+          );
+          const overlapEnd = Math.min(
+            a.validUntil ? new Date(a.validUntil).getTime() : Infinity,
+            b.validUntil ? new Date(b.validUntil).getTime() : Infinity,
+          );
+          // Sequential validity windows are a handoff, not a conflict.
+          // A scheduled successor also resolves the overlap at the
+          // moment it starts: the predecessor is superseded by then.
+          if (overlapStart >= overlapEnd) continue;
+          const at = new Date(overlapStart);
+          if (this.#statusOf(a, at) !== "active" || this.#statusOf(b, at) !== "active") continue;
+          involved.set(a.id, a);
+          involved.set(b.id, b);
+        }
+      }
+      if (involved.size) {
+        const claims = [...involved.values()];
+        result.push({ subject: claims[0].subject, predicate: claims[0].predicate, namespace: claims[0].namespace, claims });
+      }
+    }
+    return result;
   }
 
   /** Claims that may need review: old, low-confidence, expired or conflicting. */
@@ -746,7 +877,7 @@ export class MemoryStore {
     return {
       stale: active.filter((c) => now - new Date(c.createdAt).getTime() > staleDays * 86_400_000),
       lowConfidence: active.filter((c) => (c.confidence ?? 1) < minConfidence),
-      expired: active.filter((c) => !this.#isCurrentlyValid(c)),
+      expired: active.filter((c) => c.validUntil && new Date(c.validUntil) <= now),
       conflicts: this.conflicts(),
       duplicates: this.#duplicateGroups(),
     };
@@ -898,7 +1029,7 @@ export class MemoryStore {
       tags: countBy(all.flatMap((c) => c.tags || [])),
       namespaces: countBy(all.map((c) => c.namespace || "default")),
       sources: countBy(all.map((c) => c.source)),
-      expired: all.filter((c) => c.status === "active" && !this.#isCurrentlyValid(c)).length,
+      expired: all.filter((c) => c.status === "active" && c.validUntil && new Date(c.validUntil) <= Date.now()).length,
       reaffirmations: [...this.reaffirmations.values()].reduce((n, l) => n + l.length, 0),
       events: this.events.length,
       records: Object.fromEntries([...this.records.entries()].map(([k, m]) => [k, m.size])),
@@ -1088,6 +1219,7 @@ export class MemoryStore {
     // Layer 1 (boot pack): identity/preference claims always included.
     if (options.boot !== false) {
       for (const c of this.list({ status: "active", namespace: options.namespace })) {
+        if (!this.#isCurrentlyValid(c)) continue; // scheduled/expired facts are not current context
         const tags = (c.tags || []).map(normalize);
         if (tags.includes("identity") || tags.includes("preference") || tags.includes("preferences") || tags.includes("profile")) add(c);
       }
@@ -1095,7 +1227,12 @@ export class MemoryStore {
     // Layer 2: relevant to the query. Layer 3: most recent.
     for (const { claim } of this.recall(query, { limit: options.limit ?? 50, namespace: options.namespace })) add(claim);
     if (options.recent) {
-      for (const c of this.list({ status: "active", namespace: options.namespace, order: "desc", limit: options.recent })) add(c);
+      let seen = 0;
+      for (const c of this.list({ status: "active", namespace: options.namespace, order: "desc" })) {
+        if (!this.#isCurrentlyValid(c)) continue;
+        add(c);
+        if (++seen >= options.recent) break;
+      }
     }
     const claims = [...picked.values()];
     if (format === "json") {

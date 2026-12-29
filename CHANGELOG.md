@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.2 — 2026-12-28
+
+Scheduled-successor fix, reported from the playground (issue #1):
+
+- A future-dated claim is now a **scheduled successor**: it links to
+  the current claim (`supersedes`) without killing today's answer.
+  The current claim stays `active` until the successor's `validFrom`,
+  then the successor takes over. Corrections valid now still
+  supersede immediately.
+- Status derivation is time-aware in the core and the playground,
+  including imported future supersession, replacing a schedule,
+  correcting today without cancelling a later schedule, and
+  cancelling a schedule by forgetting the successor before it starts.
+- Bi-temporal `recall({ asOf })`, `list({ validAt })`, `explain`,
+  `conflicts()`, `review()`/`stats()` expired counts and
+  `buildContext` now agree on the handoff: sequential validity
+  windows are not conflicts, and a scheduled successor is not
+  presented as current context.
+- Playground: storing a future-dated contradiction reports a
+  scheduled successor, keeps the current claim active in recall,
+  badges/filters/stats, and shows the scheduled handoff in the chain.
+  Import reconciliation follows validity windows instead of marking
+  the predecessor superseded immediately.
+- Regression tests cover the reported north/south handoff in the
+  core; the playground scenario was verified in the browser.
+
 ## 0.3.1 — 2026-12-26
 
 Bug-fix release from a full audit (64 tests, was 45). No new features.

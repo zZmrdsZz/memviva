@@ -602,7 +602,7 @@ Name: Muse
       <a href="https://github.com/zZmrdsZz/memviva">GitHub</a>
       <a href="https://www.npmjs.com/package/memviva">npm</a>
       <a href="#playground">Playground</a>
-      <span>MemViva v0.3.1 · MIT</span>
+      <span>MemViva v0.3.2 · MIT</span>
     </nav>
   </div>
 
@@ -643,7 +643,7 @@ var I18N = {
     seed: "✦ Carregar demo", clear: "Limpar tudo",
     statTotal: "claims no total", statActive: "ativas", statSuperseded: "substituídas", statForgotten: "esquecidas (lápides)",
     rememberTitle: "Remember — guardar um fato",
-    rememberHint: "Se já existir uma claim ativa com o mesmo subject + predicate e valor diferente, a nova substitui (supersede) a antiga — a antiga continua visível na cadeia, nunca é apagada.",
+    rememberHint: "Se já existir uma claim ativa com o mesmo subject + predicate e valor diferente, a nova substitui (supersede) a antiga. Com “válida a partir de” no futuro, ela vira sucessora agendada: a atual continua valendo até aquela data.",
     subject: "Subject (quem/o quê)", subjectPh: "ex.: Ana",
     predicate: "Predicate (relação)", predicatePh: "ex.: prefere",
     value: "Value (valor)", valuePh: "ex.: respostas curtas e diretas",
@@ -666,7 +666,7 @@ var I18N = {
     contextEmpty: "(nenhuma claim ativa cabe no orçamento — guarde fatos ou aumente o orçamento)",
     tokensUsed: function(u,b,n){ return "≈ " + u + " / " + b + " tokens · " + n + " claim(s) incluída(s)"; },
     claimsTitle: "Claims",
-    claimsHint: "Ativas valem agora. Substituídas e esquecidas ficam para auditoria — o histórico nunca some.",
+    claimsHint: "Ativas valem agora; uma sucessora agendada fica fora da validade até começar. Substituídas e esquecidas ficam para auditoria.",
     filterActive: "Ativas", filterAll: "Todas", filterSuperseded: "Substituídas", filterForgotten: "Esquecidas",
     claimsEmpty: "Nada por aqui ainda. Guarde um fato ou carregue a demo ✦.",
     explainTitle: "Explain — proveniência e cadeia",
@@ -676,28 +676,31 @@ var I18N = {
     exportHint: "Uma claim por linha, incluindo substituídas e lápides. É o formato portátil: leve sua memória para qualquer agente.",
     download: "Baixar .jsonl",
     importTitle: "Import JSONL",
-    importHint: "Cole linhas JSONL exportadas de outra memória. IDs já existentes são ignorados; contradições entre ativas são reconciliadas por data.",
+    importHint: "Cole linhas JSONL exportadas de outra memória. IDs já existentes são ignorados; contradições são reconciliadas pela janela de validade.",
     importPh: "Cole aqui as linhas JSONL…",
     importBtn: "Importar",
-    footer: "MemViva v0.3.1 · demo estática, zero dependências · tudo fica no seu navegador (localStorage) · exemplos fictícios: Ana e o projeto Aurora não existem.",
+    footer: "MemViva v0.3.2 · demo estática, zero dependências · tudo fica no seu navegador (localStorage) · exemplos fictícios: Ana e o projeto Aurora não existem.",
     statusActive: "ativa", statusSuperseded: "substituída", statusForgotten: "esquecida", expired: "fora da validade",
     confidenceShort: "confiança", sourceShort: "fonte", createdShort: "criada em",
     explainBtn: "Explain", forgetBtn: "Forget",
     supersedesNote: function(v){ return "↳ substitui a claim anterior: “" + v + "”"; },
     supersededByNote: function(v){ return "↳ substituída por: “" + v + "”"; },
+    scheduledSuccessorNote: function(v,d){ return "↳ sucessora agendada: “" + v + "” a partir de " + d; },
+    scheduledSupersedesNote: function(v,d){ return "↳ sucessora agendada de “" + v + "” a partir de " + d; },
     tombNote: function(r,d){ return "🪦 lápide — esquecida em " + d + (r ? " · motivo: " + r : ""); },
     kvId: "ID", kvStatus: "Status", kvSubject: "Subject", kvPredicate: "Predicate", kvValue: "Value",
     kvSource: "Source", kvConfidence: "Confidence", kvTags: "Tags", kvCreated: "Criada em",
     kvValidFrom: "Válida a partir de", kvValidUntil: "Válida até", kvSupersedes: "Substitui (id)",
     kvForgottenAt: "Esquecida em", kvForgetReason: "Motivo do forget", none: "—",
     chainTitle: "Cadeia de substituições (mais antiga → atual)",
-    chainCurrent: "atual", chainOld: "versão anterior",
+    chainCurrent: "atual", chainOld: "versão anterior", chainScheduled: "sucessora agendada",
     forgetTitle: "Esquecer esta claim?",
     forgetHint: "Forget não apaga: a claim vira uma lápide (tombstone) visível e auditável, sai do recall e do contexto, e o motivo fica registrado.",
     forgetReason: "Motivo (opcional)", forgetReasonPh: "ex.: pedido da usuária, dado errado…",
     cancel: "Cancelar",
     msgSaved: "Claim guardada.",
     msgSuperseded: function(oldV){ return "Contradição detectada: a nova claim substituiu “" + oldV + "”. A antiga segue na cadeia, marcada como substituída."; },
+    msgScheduled: function(oldV,d){ return "Sucessora agendada: “" + oldV + "” continua valendo até " + d + "; a nova claim assume a partir daí."; },
     msgDuplicate: "Já existe uma claim ativa idêntica — confiança reforçada, nada duplicado.",
     msgForgotten: "Claim esquecida. A lápide ficou registrada para auditoria.",
     msgSeedConfirm: "Carregar a demo substitui as claims atuais. Continuar? (Exporte antes se quiser guardá-las.)",
@@ -715,7 +718,7 @@ var I18N = {
     seed: "✦ Load demo", clear: "Clear all",
     statTotal: "total claims", statActive: "active", statSuperseded: "superseded", statForgotten: "forgotten (tombstones)",
     rememberTitle: "Remember — store a fact",
-    rememberHint: "If an active claim already exists with the same subject + predicate and a different value, the new one supersedes the old — the old one stays visible in the chain, never deleted.",
+    rememberHint: "If an active claim already exists with the same subject + predicate and a different value, the new one supersedes the old. With a future “valid from”, it becomes a scheduled successor: the current claim keeps holding until that date.",
     subject: "Subject (who/what)", subjectPh: "e.g. Ana",
     predicate: "Predicate (relation)", predicatePh: "e.g. prefers",
     value: "Value", valuePh: "e.g. short, direct answers",
@@ -738,7 +741,7 @@ var I18N = {
     contextEmpty: "(no active claim fits the budget — store some facts or raise the budget)",
     tokensUsed: function(u,b,n){ return "≈ " + u + " / " + b + " tokens · " + n + " claim(s) included"; },
     claimsTitle: "Claims",
-    claimsHint: "Active ones hold now. Superseded and forgotten ones remain for audit — history never disappears.",
+    claimsHint: "Active ones hold now; a scheduled successor stays outside validity until it starts. Superseded and forgotten ones remain for audit.",
     filterActive: "Active", filterAll: "All", filterSuperseded: "Superseded", filterForgotten: "Forgotten",
     claimsEmpty: "Nothing here yet. Store a fact or load the demo ✦.",
     explainTitle: "Explain — provenance and chain",
@@ -748,28 +751,31 @@ var I18N = {
     exportHint: "One claim per line, including superseded ones and tombstones. This is the portable format: take your memory to any agent.",
     download: "Download .jsonl",
     importTitle: "Import JSONL",
-    importHint: "Paste JSONL lines exported from another memory. Existing IDs are skipped; contradictions among active claims are reconciled by date.",
+    importHint: "Paste JSONL lines exported from another memory. Existing IDs are skipped; contradictions are reconciled by validity window.",
     importPh: "Paste JSONL lines here…",
     importBtn: "Import",
-    footer: "MemViva v0.3.1 · static demo, zero dependencies · everything stays in your browser (localStorage) · fictional examples: Ana and the Aurora project do not exist.",
+    footer: "MemViva v0.3.2 · static demo, zero dependencies · everything stays in your browser (localStorage) · fictional examples: Ana and the Aurora project do not exist.",
     statusActive: "active", statusSuperseded: "superseded", statusForgotten: "forgotten", expired: "outside validity",
     confidenceShort: "confidence", sourceShort: "source", createdShort: "created",
     explainBtn: "Explain", forgetBtn: "Forget",
     supersedesNote: function(v){ return "↳ supersedes the previous claim: “" + v + "”"; },
     supersededByNote: function(v){ return "↳ superseded by: “" + v + "”"; },
+    scheduledSuccessorNote: function(v,d){ return "↳ scheduled successor: “" + v + "” from " + d; },
+    scheduledSupersedesNote: function(v,d){ return "↳ scheduled successor to “" + v + "” from " + d; },
     tombNote: function(r,d){ return "🪦 tombstone — forgotten on " + d + (r ? " · reason: " + r : ""); },
     kvId: "ID", kvStatus: "Status", kvSubject: "Subject", kvPredicate: "Predicate", kvValue: "Value",
     kvSource: "Source", kvConfidence: "Confidence", kvTags: "Tags", kvCreated: "Created at",
     kvValidFrom: "Valid from", kvValidUntil: "Valid until", kvSupersedes: "Supersedes (id)",
     kvForgottenAt: "Forgotten at", kvForgetReason: "Forget reason", none: "—",
     chainTitle: "Supersession chain (oldest → current)",
-    chainCurrent: "current", chainOld: "previous version",
+    chainCurrent: "current", chainOld: "previous version", chainScheduled: "scheduled successor",
     forgetTitle: "Forget this claim?",
     forgetHint: "Forget does not delete: the claim becomes a visible, auditable tombstone, leaves recall and context, and the reason is recorded.",
     forgetReason: "Reason (optional)", forgetReasonPh: "e.g. user request, wrong data…",
     cancel: "Cancel",
     msgSaved: "Claim stored.",
     msgSuperseded: function(oldV){ return "Contradiction detected: the new claim superseded “" + oldV + "”. The old one remains in the chain, marked superseded."; },
+    msgScheduled: function(oldV,d){ return "Scheduled successor stored: “" + oldV + "” keeps holding until " + d + "; the new claim takes over from then."; },
     msgDuplicate: "An identical active claim already exists — confidence reinforced, nothing duplicated.",
     msgForgotten: "Claim forgotten. The tombstone is on record for audit.",
     msgSeedConfirm: "Loading the demo replaces the current claims. Continue? (Export first if you want to keep them.)",
@@ -832,7 +838,7 @@ function normalizeClaim(c) {
     createdAt: (typeof c.createdAt === "string" && c.createdAt) ? c.createdAt : new Date().toISOString(),
     validFrom: (typeof c.validFrom === "string" && c.validFrom) ? c.validFrom : null,
     validUntil: (typeof c.validUntil === "string" && c.validUntil) ? c.validUntil : null,
-    supersedes: (typeof c.supersedes === "string" && c.supersedes) ? c.supersedes : null,
+    supersedes: (typeof c.supersedes === "string" && c.supersedes) ? c.supersedes : (Array.isArray(c.supersedes) && typeof c.supersedes[0] === "string" ? c.supersedes[0] : null),
     tags: Array.isArray(c.tags) ? c.tags.filter(function(x){ return typeof x === "string"; }).map(function(x){ return x.trim(); }).filter(Boolean) : [],
     status: status,
     forgottenAt: (typeof c.forgottenAt === "string" && c.forgottenAt) ? c.forgottenAt : null,
@@ -843,39 +849,102 @@ function byId(id) {
   for (var i = 0; i < state.claims.length; i++) if (state.claims[i].id === id) return state.claims[i];
   return null;
 }
+function claimStart(c) { return Date.parse(c.validFrom || c.createdAt); }
+function effectiveAt(c) { return Math.max(Date.parse(c.createdAt), claimStart(c)); }
+function successorCancelled(c) {
+  return c.status === "forgotten" && c.forgottenAt && Date.parse(c.forgottenAt) < effectiveAt(c);
+}
+function ancestorIds(c) {
+  var seen = {}, cur = c;
+  while (cur && cur.supersedes && !seen[cur.supersedes]) {
+    seen[cur.supersedes] = true;
+    cur = byId(cur.supersedes);
+  }
+  return seen;
+}
+function successorsOf(claim) {
+  var idx = state.claims.indexOf(claim);
+  var ancestors = ancestorIds(claim);
+  return state.claims.filter(function(c, i) {
+    if (c === claim) return false;
+    if (c.supersedes === claim.id) return true;
+    // Later schedule recorded before an intermediate correction: it
+    // still takes over at its validFrom (same rule as the core).
+    if (i >= idx) return false;
+    if (norm(c.subject) !== norm(claim.subject) || norm(c.predicate) !== norm(claim.predicate)) return false;
+    if (norm(c.value) === norm(claim.value)) return false;
+    if (!(claimStart(c) > claimStart(claim))) return false;
+    var otherAncestors = ancestorIds(c);
+    return Object.keys(ancestors).some(function(id){ return otherAncestors[id]; });
+  });
+}
 function supersededBy(claim) {
-  for (var i = 0; i < state.claims.length; i++) if (state.claims[i].supersedes === claim.id) return state.claims[i];
-  return null;
+  var candidates = successorsOf(claim);
+  if (!candidates.length) return null;
+  candidates.sort(function(a, b){
+    return effectiveAt(a) - effectiveAt(b) || state.claims.indexOf(a) - state.claims.indexOf(b);
+  });
+  return candidates[candidates.length - 1];
+}
+function effectiveStatus(c, now) {
+  now = now || Date.now();
+  if (c.status === "forgotten") return "forgotten";
+  var successors = successorsOf(c);
+  for (var i = 0; i < successors.length; i++) {
+    if (effectiveAt(successors[i]) <= now && !successorCancelled(successors[i])) return "superseded";
+  }
+  // Legacy/imported superseded with no successor on record stays so.
+  // With only a future (or cancelled) successor, the current claim
+  // is still active: scheduling a change must not erase today.
+  if (c.status === "superseded" && !successors.length) return "superseded";
+  return "active";
 }
 function isCurrentlyValid(c, now) {
   now = now || Date.now();
   if (c.validFrom && Date.parse(c.validFrom) > now) return false;
-  if (c.validUntil && Date.parse(c.validUntil) < now) return false;
+  if (c.validUntil && Date.parse(c.validUntil) <= now) return false;
   return true;
 }
 function effectiveActive() {
-  return state.claims.filter(function(c){ return c.status === "active" && isCurrentlyValid(c); });
+  return state.claims.filter(function(c){ return effectiveStatus(c) === "active" && isCurrentlyValid(c); });
 }
 
-/* remember: contradiction (same subject+predicate, different value) supersedes.
-   Exact duplicate reinforces confidence instead of duplicating. Never deletes. */
+/* remember: a correction valid now supersedes now. A future-dated
+   claim is a scheduled successor: linked to the current claim, which
+   stays active until the successor's validFrom. Exact duplicate
+   reinforces confidence instead of duplicating. Never deletes. */
 function remember(input) {
   var claim = normalizeClaim(input);
-  var clash = null, duplicate = null;
-  state.claims.forEach(function(c) {
-    if (c.status !== "active") return;
-    if (norm(c.subject) === norm(claim.subject) && norm(c.predicate) === norm(claim.predicate)) {
-      if (norm(c.value) === norm(claim.value)) duplicate = c; else clash = c;
+  var now = Date.now();
+  var newFuture = claimStart(claim) > now;
+  var duplicate = null, clash = null;
+  state.claims.forEach(function(c, i) {
+    if (effectiveStatus(c, now) !== "active") return;
+    if (norm(c.subject) !== norm(claim.subject) || norm(c.predicate) !== norm(claim.predicate)) return;
+    if (norm(c.value) === norm(claim.value)) {
+      if (!duplicate || (isCurrentlyValid(c, now) && !isCurrentlyValid(duplicate, now)) ||
+          claimStart(c) > claimStart(duplicate)) duplicate = c;
+      return;
     }
+    var existingFuture = claimStart(c) > now;
+    // A present correction does not cancel a later schedule. A new
+    // schedule replaces an earlier/equal schedule, not a later one.
+    if (existingFuture && !(newFuture && claimStart(c) <= claimStart(claim))) return;
+    if (!clash || claimStart(c) > claimStart(clash) ||
+        (claimStart(c) === claimStart(clash) && i > state.claims.indexOf(clash))) clash = c;
   });
-  if (duplicate) {
+  if (duplicate && !(claimStart(duplicate) > now && !newFuture)) {
     duplicate.confidence = Math.max(duplicate.confidence, claim.confidence);
     save(); return { kind: "duplicate", claim: duplicate };
   }
+  if (!clash && duplicate) clash = duplicate; // present fact replaces its future twin
   if (clash) {
-    clash.status = "superseded";
     claim.supersedes = clash.id;
     state.claims.push(claim);
+    if (newFuture) {
+      save(); return { kind: "scheduled", claim: claim, old: clash };
+    }
+    clash.status = "superseded";
     save(); return { kind: "superseded", claim: claim, old: clash };
   }
   state.claims.push(claim);
@@ -996,19 +1065,29 @@ function importJSONL(text) {
   save();
   return { ok: ok, skip: skip, bad: bad };
 }
-/* If two active claims contradict (e.g. after import), the newer supersedes the older. */
+/* Reconcile imported contradictions by validity window: sequential
+   windows and scheduled successors link into a chain without killing
+   today's answer; only a successor already in effect marks the
+   predecessor superseded. */
 function reconcile() {
-  var actives = state.claims.filter(function(c){ return c.status === "active"; })
-    .sort(function(a, b){ return Date.parse(a.createdAt) - Date.parse(b.createdAt); });
+  var now = Date.now();
+  var ordered = state.claims.slice().sort(function(a, b){
+    return claimStart(a) - claimStart(b) ||
+      Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+      state.claims.indexOf(a) - state.claims.indexOf(b);
+  });
   var seen = {};
-  actives.forEach(function(c) {
+  ordered.forEach(function(c) {
+    if (c.status === "forgotten") return;
     var key = norm(c.subject) + "|" + norm(c.predicate);
     var prev = seen[key];
     if (prev && norm(prev.value) !== norm(c.value)) {
-      prev.status = "superseded";
       if (!c.supersedes) c.supersedes = prev.id;
+      if (c.supersedes === prev.id && effectiveAt(c) <= now && !successorCancelled(c)) {
+        prev.status = "superseded";
+      }
     }
-    if (!prev || prev.status !== "active" || norm(prev.value) !== norm(c.value)) seen[key] = c;
+    if (!prev || norm(prev.value) !== norm(c.value) || claimStart(c) >= claimStart(prev)) seen[key] = c;
   });
 }
 
@@ -1089,13 +1168,15 @@ function notify(msg, isError) {
   noticeTimer = setTimeout(function(){ box.className = "notice"; }, 7000);
 }
 function statusLabel(c) {
-  return c.status === "active" ? t("statusActive")
-       : c.status === "superseded" ? t("statusSuperseded") : t("statusForgotten");
+  var status = effectiveStatus(c);
+  return status === "active" ? t("statusActive")
+       : status === "superseded" ? t("statusSuperseded") : t("statusForgotten");
 }
 
 function claimCard(c, opts) {
   opts = opts || {};
-  var card = el("article", "claim " + c.status);
+  var status = effectiveStatus(c);
+  var card = el("article", "claim " + status);
   var triple = el("div", "triple");
   triple.appendChild(el("span", "subj", c.subject));
   triple.appendChild(document.createTextNode(" "));
@@ -1105,8 +1186,8 @@ function claimCard(c, opts) {
   card.appendChild(triple);
 
   var meta = el("div", "meta");
-  meta.appendChild(el("span", "badge " + c.status, statusLabel(c)));
-  if (c.status === "active" && !isCurrentlyValid(c)) meta.appendChild(el("span", "badge expired", t("expired")));
+  meta.appendChild(el("span", "badge " + status, statusLabel(c)));
+  if (status === "active" && !isCurrentlyValid(c)) meta.appendChild(el("span", "badge expired", t("expired")));
   if (opts.score != null) {
     var s = el("span", null, t("score") + " ");
     s.appendChild(el("span", "score-num", opts.score.toFixed(2)));
@@ -1126,13 +1207,19 @@ function claimCard(c, opts) {
     card.appendChild(bar);
   }
   if (c.supersedes && byId(c.supersedes)) {
-    card.appendChild(el("div", "chain-note", t("supersedesNote")(byId(c.supersedes).value)));
+    if (claimStart(c) > Date.now()) {
+      card.appendChild(el("div", "chain-note", t("scheduledSupersedesNote")(byId(c.supersedes).value, fmtDate(c.validFrom || c.createdAt))));
+    } else {
+      card.appendChild(el("div", "chain-note", t("supersedesNote")(byId(c.supersedes).value)));
+    }
   }
   var successor = supersededBy(c);
-  if (c.status === "superseded" && successor) {
+  if (status === "superseded" && successor) {
     card.appendChild(el("div", "chain-note", t("supersededByNote")(successor.value)));
+  } else if (status === "active" && successor && effectiveAt(successor) > Date.now() && !successorCancelled(successor)) {
+    card.appendChild(el("div", "chain-note", t("scheduledSuccessorNote")(successor.value, fmtDate(successor.validFrom || successor.createdAt))));
   }
-  if (c.status === "forgotten") {
+  if (status === "forgotten") {
     card.appendChild(el("div", "tomb-note", t("tombNote")(c.forgetReason, fmtDate(c.forgottenAt))));
   }
 
@@ -1144,7 +1231,7 @@ function claimCard(c, opts) {
     $("explain-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
   actions.appendChild(explainBtn);
-  if (c.status !== "forgotten") {
+  if (status !== "forgotten") {
     var forgetBtn = el("button", "btn small danger", t("forgetBtn"));
     forgetBtn.type = "button";
     forgetBtn.addEventListener("click", function() { openForget(c); });
@@ -1157,15 +1244,15 @@ function claimCard(c, opts) {
 /* ---------- rendering ---------- */
 function renderStats() {
   $("stat-total").textContent = state.claims.length;
-  $("stat-active").textContent = state.claims.filter(function(c){ return c.status === "active"; }).length;
-  $("stat-superseded").textContent = state.claims.filter(function(c){ return c.status === "superseded"; }).length;
-  $("stat-forgotten").textContent = state.claims.filter(function(c){ return c.status === "forgotten"; }).length;
+  $("stat-active").textContent = state.claims.filter(function(c){ return effectiveStatus(c) === "active"; }).length;
+  $("stat-superseded").textContent = state.claims.filter(function(c){ return effectiveStatus(c) === "superseded"; }).length;
+  $("stat-forgotten").textContent = state.claims.filter(function(c){ return effectiveStatus(c) === "forgotten"; }).length;
 }
 function renderClaims() {
   var list = $("claims-list");
   list.replaceChildren();
   var items = state.claims
-    .filter(function(c){ return ui.filter === "all" || c.status === ui.filter; })
+    .filter(function(c){ return ui.filter === "all" || effectiveStatus(c) === ui.filter; })
     .slice()
     .sort(function(a, b){ return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
   if (!items.length) { list.appendChild(el("div", "empty", t("claimsEmpty"))); return; }
@@ -1196,7 +1283,7 @@ function renderExplain() {
     [t("kvValidFrom"), fmtDate(c.validFrom)], [t("kvValidUntil"), fmtDate(c.validUntil)],
     [t("kvSupersedes"), c.supersedes || t("none")]
   ];
-  if (c.status === "forgotten") {
+  if (effectiveStatus(c) === "forgotten") {
     rows.push([t("kvForgottenAt"), fmtDate(c.forgottenAt)]);
     rows.push([t("kvForgetReason"), c.forgetReason || t("none")]);
   }
@@ -1211,15 +1298,15 @@ function renderExplain() {
     box.appendChild(el("h3", null, t("chainTitle")));
     var wrap = el("div", "chain");
     chain.forEach(function(step) {
-      var isCurrent = step.status === "active";
+      var isCurrent = effectiveStatus(step) === "active" && isCurrentlyValid(step);
       var row = el("div", "chain-step " + (isCurrent ? "current" : "old"));
       row.appendChild(el("span", "marker"));
       var body = el("div", "body");
       var head = el("span", null, step.subject + " " + step.predicate + " " + step.value + " ");
-      head.appendChild(el("span", "badge " + step.status, statusLabel(step)));
+      head.appendChild(el("span", "badge " + effectiveStatus(step), statusLabel(step)));
       body.appendChild(head);
       body.appendChild(el("small", null,
-        (isCurrent ? t("chainCurrent") : t("chainOld")) + " · " + fmtDate(step.createdAt) +
+        (claimStart(step) > Date.now() ? t("chainScheduled") : isCurrent ? t("chainCurrent") : t("chainOld")) + " · " + fmtDate(step.createdAt) +
         (step.source ? " · " + t("sourceShort") + ": " + step.source : "") +
         " · " + t("confidenceShort") + " " + step.confidence.toFixed(2)));
       row.appendChild(body);
@@ -1322,7 +1409,8 @@ function init() {
       createdAt: new Date().toISOString()
     });
     ui.explainId = result.claim.id;
-    if (result.kind === "superseded") notify(t("msgSuperseded")(result.old.value));
+    if (result.kind === "scheduled") notify(t("msgScheduled")(result.old.value, fmtDate(result.claim.validFrom || result.claim.createdAt)));
+    else if (result.kind === "superseded") notify(t("msgSuperseded")(result.old.value));
     else if (result.kind === "duplicate") notify(t("msgDuplicate"));
     else notify(t("msgSaved"));
     $("f-value").value = "";

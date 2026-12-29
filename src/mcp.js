@@ -8,7 +8,7 @@ import { VERSION } from "./version.js";
 export const MCP_TOOLS = [
   {
     name: "remember",
-    description: "Store a claim in portable memory. Contradicting an active claim (same subject+predicate, different value) explicitly supersedes it.",
+    description: "Store a claim in portable memory. Contradicting an active claim (same subject+predicate, different value) explicitly supersedes it; a future validFrom schedules a successor and keeps the current claim active until then.",
     inputSchema: {
       type: "object",
       properties: {

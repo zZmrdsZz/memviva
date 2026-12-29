@@ -14,7 +14,7 @@ It stores memory as explicit claims — each with provenance, confidence,
 validity, and a supersession chain — in a plain JSONL file you can read,
 diff, copy, and take with you.
 
-> **Status: v0.3.1 — beyond memory.** Profile, goals, tasks, skills,
+> **Status: v0.3.2 — beyond memory.** Profile, goals, tasks, skills,
 > routines, policies and audit log join the memory claims in one
 > hash-chained JSONL file: the whole identity of the agent, portable
 > between models. Still zero dependencies, still backward compatible.
@@ -113,7 +113,7 @@ const mem = new MemoryStore({ file: "./memory.jsonl" }); // or new MemoryStore()
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `mem.remember({ subject, predicate, value, source, confidence, tags, validFrom, validUntil })` | claim | Store a new claim. If it conflicts with an existing active claim for the same subject/predicate, the new claim supersedes the old one. |
+| `mem.remember({ subject, predicate, value, source, confidence, tags, validFrom, validUntil })` | claim | Store a new claim. If it conflicts with an existing active claim for the same subject/predicate, the new claim supersedes the old one; a future `validFrom` schedules the successor without erasing today’s answer. |
 | `mem.recall(query, { limit })` | `[{ claim, score }]` | Rank active claims against a text query (lexical, BM25-like). |
 | `mem.forget(id, { reason })` | tombstone | Forget a claim. The claim is tombstoned, not silently erased. |
 | `mem.explain(id)` | `{ claim, chain, supersededBy, status }` | Show a claim, its supersession chain, what superseded it, and its status. |
@@ -229,7 +229,10 @@ and memory travel together in one file you own.
   Human-readable, diffable, easy to back up with git.
 - **Supersession:** when a new claim replaces an old one for the same
   subject/predicate, the old claim stays in history with a link from the
-  new claim (`supersedes`), so `explain` can reconstruct the chain.
+  new claim (`supersedes`), so `explain` can reconstruct the chain. A
+  correction valid now takes over now; a claim with a future
+  `validFrom` is a scheduled successor and the current claim stays
+  active until that date.
 - **Forgetting:** `forget` writes a tombstone with a reason. Forgotten
   claims no longer surface in `recall`, but the removal itself is
   auditable.

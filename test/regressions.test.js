@@ -194,3 +194,173 @@ test("bootContext respects token budget", () => {
   mem.setProfile({ name: "A".repeat(5000) });
   assert.ok(mem.bootContext("x", { tokenBudget: 50 }).length < 400);
 });
+
+test("scheduled successor keeps today's answer and takes over on its validFrom", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  const north = mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "north", source: "handoff",
+    validFrom: iso(-365 * day), validUntil: iso(2 * day),
+  });
+  const south = mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "south", source: "handoff",
+    validFrom: iso(3 * day), validUntil: iso(365 * day),
+  });
+
+  assert.deepEqual(south.supersedes, [north.id]);
+  assert.equal(mem.explain(north.id).status, "active");
+  assert.equal(mem.explain(north.id).supersededBy[0].value, "south");
+  assert.equal(mem.recall("Bluebird dispatch hub")[0].claim.value, "north");
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(day) }).map((r) => r.claim.value),
+    ["north"],
+  );
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["south"],
+  );
+  assert.deepEqual(mem.conflicts(), []);
+});
+
+test("scheduled successor replaces an open-ended predecessor only when it starts", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "north", source: "handoff",
+    validFrom: iso(-day), validUntil: null,
+  });
+  mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "south", source: "handoff",
+    validFrom: iso(3 * day), validUntil: null,
+  });
+
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["north"]);
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["south"],
+  );
+  assert.deepEqual(mem.conflicts(), []);
+});
+
+test("imported future supersession does not kill the current fact early", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.importJSONL([
+    JSON.stringify({
+      id: "north", subject: "Bluebird", predicate: "dispatch hub", value: "north",
+      source: "handoff", confidence: 1, createdAt: iso(-day),
+      validFrom: iso(-day), validUntil: null, supersedes: [], tags: [],
+    }),
+    JSON.stringify({
+      id: "south", subject: "Bluebird", predicate: "dispatch hub", value: "south",
+      source: "handoff", confidence: 1, createdAt: iso(-day),
+      validFrom: iso(3 * day), validUntil: null, supersedes: ["north"], tags: [],
+    }),
+  ].join("\n"));
+
+  assert.equal(mem.explain("north").status, "active");
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["north"]);
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["south"],
+  );
+  assert.deepEqual(mem.conflicts(), []);
+});
+
+test("replacing a scheduled successor keeps the current fact until the date", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "north", validFrom: iso(-day) });
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "south", validFrom: iso(3 * day) });
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "east", validFrom: iso(3 * day) });
+
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["north"]);
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["east"],
+  );
+  assert.deepEqual(mem.conflicts(), []);
+});
+
+test("correction today does not cancel a scheduled successor", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "north", validFrom: iso(-day) });
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "south", validFrom: iso(3 * day) });
+  const east = mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "east" });
+
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["east"]);
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["south"],
+  );
+  assert.equal(mem.explain(east.id).supersededBy[0].value, "south");
+  assert.deepEqual(mem.conflicts(), []);
+});
+
+test("forgetting a scheduled successor before it starts cancels the schedule", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.remember({ subject: "Bluebird", predicate: "dispatch hub", value: "north", validFrom: iso(-day) });
+  const south = mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "south", validFrom: iso(3 * day),
+  });
+  mem.forget(south.id, { reason: "plan cancelled" });
+
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["north"]);
+  assert.deepEqual(
+    mem.recall("Bluebird dispatch hub", { asOf: iso(4 * day) }).map((r) => r.claim.value),
+    ["north"],
+  );
+});
+
+test("sequential imported windows are a handoff, not a conflict", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.importJSONL([
+    JSON.stringify({
+      id: "north", subject: "Bluebird", predicate: "dispatch hub", value: "north",
+      createdAt: iso(-day), validFrom: iso(-day), validUntil: iso(2 * day), supersedes: [],
+    }),
+    JSON.stringify({
+      id: "south", subject: "Bluebird", predicate: "dispatch hub", value: "south",
+      createdAt: iso(-day), validFrom: iso(3 * day), validUntil: null, supersedes: [],
+    }),
+  ].join("\n"));
+
+  assert.deepEqual(mem.conflicts(), []);
+  assert.deepEqual(mem.recall("Bluebird dispatch hub").map((r) => r.claim.value), ["north"]);
+});
+
+test("buildContext does not present a scheduled successor as current", () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const mem = new MemoryStore();
+  mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "north",
+    validFrom: iso(-day), tags: ["profile"],
+  });
+  mem.remember({
+    subject: "Bluebird", predicate: "dispatch hub", value: "south",
+    validFrom: iso(3 * day), tags: ["profile"],
+  });
+
+  const context = mem.buildContext("Bluebird dispatch hub", { tokenBudget: 500, recent: 5 });
+  assert.match(context, /north/);
+  assert.doesNotMatch(context, /south/);
+});
